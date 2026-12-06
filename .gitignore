@@ -1,0 +1,7 @@
+# Defense-in-depth: internal planning must never be committed
+internal-team-package/
+smart-hiring-api-internal-team-package/
+private-roster/
+PRIVATE_ROSTER.md
+AGENTS.local.md
+.codex/

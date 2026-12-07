@@ -76,4 +76,3 @@ BEGIN
 END $$;
 
 SELECT 'constraint and foreign-key checks passed' AS result;
-

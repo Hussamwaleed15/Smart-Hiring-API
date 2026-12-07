@@ -66,4 +66,3 @@ Flyway version history, relational constraints, partial/expression indexes, tran
 - A constraint rejects invalid state even if concurrent callers or a programming bug bypass application checks.
 - An index trades additional write/storage cost for faster reads. A partial index stores only rows relevant to the ranking query.
 - A transaction makes a group of changes succeed or fail together. Isolation controls which concurrent changes a transaction may observe; race-sensitive application workflows still need integration tests.
-

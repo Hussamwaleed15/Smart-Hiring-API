@@ -23,7 +23,6 @@ CREATE TABLE jobs (
     CONSTRAINT ck_jobs_version CHECK (version >= 1),
     CONSTRAINT ck_jobs_change_seq CHECK (change_seq >= 0)
 );
-
 CREATE TABLE applications (
     application_id VARCHAR(64) PRIMARY KEY,
     job_id BIGINT NOT NULL,
@@ -95,4 +94,3 @@ CREATE TABLE job_changes (
     ),
     CONSTRAINT ck_job_changes_payload_object CHECK (jsonb_typeof(payload) = 'object')
 );
-

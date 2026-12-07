@@ -13,4 +13,3 @@ CREATE INDEX idx_applications_job_processing_status
 
 CREATE INDEX idx_job_changes_job_ts
     ON job_changes (job_id, ts DESC);
-

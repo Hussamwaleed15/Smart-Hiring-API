@@ -36,4 +36,3 @@ SELECT application_id, score
  LIMIT 20;
 
 SELECT 'query-plan review completed; inspect output for idx_applications_rank' AS result;
-

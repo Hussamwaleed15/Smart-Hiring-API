@@ -56,6 +56,8 @@ For a disposable local database, rebuild by dropping and recreating the database
 
 Upgrade verification is performed by applying `V1`, recording existing data, and then applying `V2`. The indexes in `V2` do not rewrite or discard the V1 rows.
 
+Query-plan evidence records PostgreSQL's normal planner choice first. A separate diagnostic disables sequential scans only to prove that `idx_applications_rank` is usable for the ranking query; that forced plan does not establish the normal planner's preference or make a performance claim. The test resets `enable_seqscan` afterward.
+
 ## Lab and additional concepts
 
 Lab 5 supports the SQL foundations used here: SQL statement categories (slide 6), selecting tables and columns (slides 7–10), filtering and comparisons (slides 27–45), and deterministic multi-column ordering (slides 47–50). The ranking index follows the same ordered-column idea from slide 49.

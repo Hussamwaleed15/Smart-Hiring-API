@@ -24,8 +24,9 @@ SELECT
 FROM generate_series(1, 2000) AS n;
 
 ANALYZE applications;
-SET enable_seqscan = off;
 
+SELECT 'normal planner (default enable_seqscan setting)' AS plan_case;
+SHOW enable_seqscan;
 EXPLAIN (ANALYZE, COSTS OFF)
 SELECT application_id, score
   FROM applications
@@ -35,4 +36,17 @@ SELECT application_id, score
  ORDER BY score DESC, applied_at ASC, application_id ASC
  LIMIT 20;
 
-SELECT 'query-plan review completed; inspect output for idx_applications_rank' AS result;
+SELECT 'forced diagnostic: proves index usability, not normal planner preference or performance' AS plan_case;
+SET enable_seqscan = off;
+EXPLAIN (ANALYZE, COSTS OFF)
+SELECT application_id, score
+  FROM applications
+ WHERE job_id = 3001
+   AND knocked_out = false
+   AND processing_status = 'SCORED'
+ ORDER BY score DESC, applied_at ASC, application_id ASC
+ LIMIT 20;
+RESET enable_seqscan;
+SHOW enable_seqscan;
+
+SELECT 'query-plan review completed; compare normal and forced plans above' AS result;

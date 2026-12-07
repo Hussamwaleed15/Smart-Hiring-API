@@ -18,7 +18,20 @@ INSERT INTO applications (
     repeat('a', 64), 1, '2026-12-08T08:00:00Z'
 );
 
+-- Valid control: a complete SCORED row must be accepted.
+INSERT INTO applications (
+    application_id, job_id, name, email, cv_text, cv_sha256,
+    processing_status, score, breakdown, job_version, scored_version,
+    applied_at, scored_at
+) VALUES (
+    'app-scored-control', 2001, 'Valid Scored', 'scored@example.com', 'Valid scored row',
+    repeat('f', 64), 'SCORED', 85.50, '{}', 1, 1,
+    '2026-12-08T08:00:30Z', '2026-12-08T09:00:30Z'
+);
+
 DO $$
+DECLARE
+    rejected_constraint text;
 BEGIN
     BEGIN
         INSERT INTO applications (
@@ -57,6 +70,25 @@ BEGIN
         RAISE EXCEPTION 'missing job foreign key was accepted';
     EXCEPTION WHEN foreign_key_violation THEN
         NULL;
+    END;
+
+    BEGIN
+        INSERT INTO applications (
+            application_id, job_id, name, email, cv_text, cv_sha256,
+            processing_status, score, breakdown, job_version, scored_version,
+            applied_at, scored_at
+        ) VALUES (
+            'app-5', 2001, 'Incomplete Scored', 'incomplete@example.com', 'Invalid',
+            repeat('e', 64), 'SCORED', 75.00, '{}', 1, 1,
+            '2026-12-08T08:04:00Z', NULL
+        );
+        RAISE EXCEPTION 'incomplete SCORED row was accepted';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS rejected_constraint = CONSTRAINT_NAME;
+        IF rejected_constraint <> 'ck_applications_score_state' THEN
+            RAISE EXCEPTION 'expected ck_applications_score_state, got %', rejected_constraint;
+        END IF;
+        RAISE NOTICE 'incomplete SCORED row rejected by %', rejected_constraint;
     END;
 END $$;
 

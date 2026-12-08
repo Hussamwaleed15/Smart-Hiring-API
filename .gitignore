@@ -5,3 +5,9 @@ private-roster/
 PRIVATE_ROSTER.md
 AGENTS.local.md
 .codex/
+
+target/
+.idea/
+.vscode/
+*.iml
+.env

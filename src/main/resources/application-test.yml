@@ -1,0 +1,4 @@
+smart-hiring:
+  role: test
+  ports:
+    api: 18000

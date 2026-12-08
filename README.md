@@ -1,6 +1,6 @@
 # Smart Hiring API
 
-Technical documentation baseline for the Smart Hiring API. Application implementation has not started.
+Technical documentation baseline for the Smart Hiring API. Only the backend foundation (M1-T01) exists.
 
 ## Technical documentation
 
@@ -12,7 +12,7 @@ Technical documentation baseline for the Smart Hiring API. Application implement
 
 ## Current state
 
-The repository currently contains documentation only. No application code has been created. The official
+The repository has a backend skeleton and no business routes. See docs/CONFIGURATION.md. The official
 `simulator.py`, `watch.py`, and `mock_server.py` files are not available, so exact compatibility remains unverified.
 
 The team must make genuine contributions from each member's own account and comply with the applicable academic policy.

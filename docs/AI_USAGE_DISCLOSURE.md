@@ -1,5 +1,10 @@
 # AI Usage Disclosure
 
-AI-assisted tools were used to organize and draft project planning documentation. The team remains responsible for verifying every requirement against the official instructor materials and API contract, understanding all submitted work, performing all implementation and testing, and making genuine contributions through each member's own account.
+AI-assisted tools were used to organize and draft project planning documentation.
 
-This disclosure does not claim that AI generated or verified application code; no application code has been created in this documentation phase. Before submission, the team must confirm whether the instructor or institution requires a particular disclosure form, placement, wording, tool list, or interaction log and update this file accordingly. If a stricter academic policy applies, that policy controls.
+M1-T01: the initial build files, source and tests came from an AI-generated (Codex) reference package
+prepared on Hussam's request. Claude wrote EnvironmentOverrideTests and the configuration notes, and
+guided the Git steps. Mahmoud ran the steps and added the PutMapping check.
+
+The team remains responsible for verifying and understanding all submitted work. The instructor's
+required disclosure format still needs confirmation; any stricter academic policy applies.

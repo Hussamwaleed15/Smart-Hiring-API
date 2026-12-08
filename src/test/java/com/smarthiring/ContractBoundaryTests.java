@@ -24,6 +24,6 @@ class ContractBoundaryTests {
                     .reduce("", (left, right) -> left + right);
         }
         assertThat(sources)
-                .doesNotContain("@RequestMapping", "@GetMapping", "@PostMapping", "@PatchMapping", "@DeleteMapping");
+                .doesNotContain("@RequestMapping", "@GetMapping", "@PostMapping", "@PatchMapping", "@DeleteMapping", "@PutMapping");
     }
 }

@@ -72,7 +72,7 @@ def junit(directory):
         require(all(int(suite.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")),
                 f"Failed, errored or skipped tests: {report.name}")
         for case in cases:
-            identity = case.attrib["classname"] + "#" + case.attrib["name"]
+            identity = case.attrib["classname"] + "#" + case.attrib["name"].removesuffix("()")
             require(identity not in seen and all(case.find(k) is None for k in ("failure", "error", "skipped")),
                     f"Invalid or nonpassing case: {identity}")
             seen.add(identity)

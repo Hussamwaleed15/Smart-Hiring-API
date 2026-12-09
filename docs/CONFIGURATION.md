@@ -1,6 +1,9 @@
 # Configuration
 
-Build and test: `./mvnw clean verify` (Java 21).
+Build and test: `./gradlew clean build` (Java 21). On Windows use `gradlew.bat clean build`.
+
+The Gradle Wrapper is the supported build entry point; no system Gradle installation is required. IntelliJ IDEA
+should import the repository root as a Gradle project and use the Wrapper with a Java 21 Gradle JVM.
 
 | Variable | Default |
 |---|---|

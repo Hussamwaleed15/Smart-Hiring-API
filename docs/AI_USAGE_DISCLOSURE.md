@@ -6,5 +6,7 @@ M1-T01: the initial build files, source and tests came from an AI-generated (Cod
 prepared on Hussam's request. Claude wrote EnvironmentOverrideTests and the configuration notes, and
 guided the Git steps. Mahmoud ran the steps and added the PutMapping check.
 
+Codex prepared and independently reran the Gradle migration against PR #38's original head.
+
 The team remains responsible for verifying and understanding all submitted work. The instructor's
 required disclosure format still needs confirmation; any stricter academic policy applies.

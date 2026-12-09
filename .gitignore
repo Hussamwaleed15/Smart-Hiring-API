@@ -6,7 +6,11 @@ PRIVATE_ROSTER.md
 AGENTS.local.md
 .codex/
 
+build/
 target/
+.gradle/
+.kotlin/
+out/
 .idea/
 .vscode/
 *.iml

@@ -1,0 +1,56 @@
+name: Smart Hiring CI
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: ci-bootstrap (${{ matrix.state }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        state: [head, merge]
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      MERGE_SHA: ${{ github.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.state == 'head' && github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify snapshot and run applicable suites
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          verifier=trusted/ci
+          if [[ ! -f "$verifier/verify.sh" ]]; then
+            # First bootstrap PR only. Central review must inspect this candidate verifier.
+            git -C candidate diff --name-only "$BASE_SHA" HEAD > evidence/bootstrap-paths.txt
+            if grep -Ev '^(ci/|[.]github/workflows/ci-bootstrap[.]yml$)' evidence/bootstrap-paths.txt; then exit 1; fi
+            verifier=candidate/ci
+          fi
+          bash "$verifier/verify.sh" candidate "${{ matrix.state }}" "$PWD/evidence" 2>&1 | tee evidence/verification.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ci-evidence-${{ matrix.state }}
+          path: evidence/
+          if-no-files-found: error

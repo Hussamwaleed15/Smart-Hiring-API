@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: smart-hiring-api
+  main:
+    web-application-type: none
+
+server:
+  port: ${APP_PORT:8000}
+
+smart-hiring:
+  role: ${APP_ROLE:api}
+  ports:
+    api: ${APP_PORT:8000}
+    postgres: ${POSTGRES_PORT:5432}
+    kafka: ${KAFKA_PORT:9092}
+    redis: ${REDIS_PORT:6379}
+  database:
+    host: ${POSTGRES_HOST:localhost}
+    port: ${POSTGRES_PORT:5432}
+    name: ${POSTGRES_DB:smart_hiring}
+    username: ${POSTGRES_USER:smart_hiring}
+    password: ${POSTGRES_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+  auth:
+    enabled: ${AUTH:false}
+    api-key: ${API_KEY:}

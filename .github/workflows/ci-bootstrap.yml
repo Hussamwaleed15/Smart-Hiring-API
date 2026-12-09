@@ -1,7 +1,7 @@
 name: Smart Hiring CI
 on:
   pull_request:
-    branches: [main]
+    branches: [codex/ci-validation-base]
     types: [opened, reopened, synchronize, ready_for_review]
 permissions:
   contents: read

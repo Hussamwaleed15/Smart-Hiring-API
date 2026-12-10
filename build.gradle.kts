@@ -1,0 +1,37 @@
+plugins {
+    java
+    id("org.springframework.boot") version "3.5.16"
+}
+
+group = "com.smarthiring"
+version = "0.0.1-SNAPSHOT"
+description = "Smart Hiring API modular backend foundation"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation(enforcedPlatform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
+    annotationProcessor(enforcedPlatform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
+    testImplementation(enforcedPlatform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
+
+    implementation("org.springframework.boot:spring-boot-starter")
+    compileOnly("org.springframework.boot:spring-boot-configuration-processor")
+    annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+}
+
+tasks.jar {
+    enabled = false
+}

@@ -3,6 +3,7 @@
 | Decision | Status | Rationale |
 | --- | --- | --- |
 | Java 21 and Spring Boot 3 | Approved baseline | Supported by Java/Redis lab material and team plan |
+| Gradle Kotlin DSL and Gradle Wrapper 8.14.3 | Approved baseline | Project-owner decision; supports Java 21 and Spring Boot 3.5.16 while keeping application source in Java |
 | One backend codebase with API/worker roles | Approved baseline | Avoid unnecessary microservice complexity |
 | PostgreSQL plus Redis plus Kafka | Approved baseline | Durable record, fast ranking, async processing |
 | React, TypeScript and Vite | Approved baseline | Required usable GUI and live integration |

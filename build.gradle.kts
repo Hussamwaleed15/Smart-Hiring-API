@@ -22,7 +22,7 @@ dependencies {
     annotationProcessor(enforcedPlatform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
     testImplementation(enforcedPlatform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
 
-    implementation("org.springframework.boot:spring-boot-starter")
+    implementation("org.springframework.boot:spring-boot-starter-web")
     compileOnly("org.springframework.boot:spring-boot-configuration-processor")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
     testImplementation("org.springframework.boot:spring-boot-starter-test")

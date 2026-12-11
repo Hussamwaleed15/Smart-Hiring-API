@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "scope_label_prefix": "scope:",
+  "application_package": "com.smarthiring",
+  "scope_combinations": [
+    [],
+    ["issue-8"]
+  ],
+  "profiles": {
+    "skeleton-v1": {
+      "routes": [],
+      "mandatory_tests": [
+        "com.smarthiring.ContractBoundaryTests#skeletonDeclaresNoHttpRoutes"
+      ]
+    }
+  },
+  "scopes": {
+    "issue-8": {
+      "issue_number": 8,
+      "issue_title": "M2-T02 — Create Job and Input Validation",
+      "owner": "Hussamwaleed15",
+      "reviewer": "ahmedtaha808",
+      "expected_pr_title": "Hussam_#8",
+      "expected_bases": ["main", "codex/ci-v2-validation-base"],
+      "from_profiles": ["skeleton-v1"],
+      "additions": ["jobs.create"],
+      "suites": ["backend", "contract", "postgres", "concurrency", "failure"],
+      "mandatory_tests": [
+        "com.smarthiring.jobs.CreateJobContractTests#minimalValidRequestReturnsExactCreatedResponse",
+        "com.smarthiring.jobs.CreateJobContractTests#malformedJsonReturnsInvalidJson",
+        "com.smarthiring.jobs.CreateJobContractTests#invalidJobReturnsUnprocessableEntity",
+        "com.smarthiring.jobs.CreateJobContractTests#invalidWeightsReturnInvalidWeights",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#persistsResolvedDefaults",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#duplicateJobIdReturnsConflict",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#concurrentDuplicateJobIdHasSingleWinner",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#databaseUnavailabilityReturnsServiceUnavailable"
+      ]
+    }
+  },
+  "always_mandatory_tests": [
+    "com.smarthiring.config.ConfigurationPrecedenceTests#commandLineOverridesProfileConfiguration",
+    "com.smarthiring.config.ConfigurationPrecedenceTests#profileOverridesDefaultConfiguration",
+    "com.smarthiring.config.EnvironmentOverrideTests#environmentVariablesOverrideDefaults",
+    "com.smarthiring.SmartHiringApplicationTests#contextLoadsWithoutBusinessRoutesOrExternalServices"
+  ],
+  "trusted_tests": [
+    "ci.trusted.TrustedRouteInventoryTest#registeredApplicationRoutesMatchTrustedPolicyInput"
+  ],
+  "suite_catalog": {
+    "backend": {"status": "implemented"},
+    "contract": {"status": "extensible"},
+    "postgres": {"status": "implemented"},
+    "concurrency": {"status": "extensible"},
+    "failure": {"status": "extensible"},
+    "redis": {"status": "planned"},
+    "kafka": {"status": "planned"},
+    "frontend": {"status": "planned"},
+    "sse": {"status": "planned"},
+    "performance": {"status": "planned"}
+  },
+  "routes": {
+    "jobs.create": {"method": "POST", "path": "/api/v1/jobs", "kind": "json", "status": "authorized-for-scope"},
+    "jobs.list": {"method": "GET", "path": "/api/v1/jobs", "kind": "json", "status": "planned"},
+    "jobs.get": {"method": "GET", "path": "/api/v1/jobs/{job_id}", "kind": "json", "status": "planned"},
+    "jobs.update": {"method": "PATCH", "path": "/api/v1/jobs/{job_id}", "kind": "json", "status": "planned"},
+    "jobs.close": {"method": "POST", "path": "/api/v1/jobs/{job_id}/close", "kind": "json", "status": "planned"},
+    "applications.create": {"method": "POST", "path": "/api/v1/jobs/{job_id}/applications", "kind": "json", "status": "planned"},
+    "applications.upload": {"method": "POST", "path": "/api/v1/jobs/{job_id}/applications/upload", "kind": "multipart", "status": "planned"},
+    "applications.batch": {"method": "POST", "path": "/api/v1/jobs/{job_id}/applications/batch", "kind": "json", "status": "planned"},
+    "applications.get": {"method": "GET", "path": "/api/v1/applications/{application_id}", "kind": "json", "status": "planned"},
+    "applications.search": {"method": "GET", "path": "/api/v1/jobs/{job_id}/applications", "kind": "json", "status": "planned"},
+    "applications.decision": {"method": "PATCH", "path": "/api/v1/applications/{application_id}/decision", "kind": "json", "status": "planned"},
+    "leaderboard.get": {"method": "GET", "path": "/api/v1/jobs/{job_id}/leaderboard", "kind": "json", "status": "planned"},
+    "changes.get": {"method": "GET", "path": "/api/v1/jobs/{job_id}/changes", "kind": "json", "status": "planned"},
+    "stream.get": {"method": "GET", "path": "/api/v1/jobs/{job_id}/stream", "kind": "sse", "status": "planned"},
+    "jobs.stats": {"method": "GET", "path": "/api/v1/jobs/{job_id}/stats", "kind": "json", "status": "planned"},
+    "jobs.rescore": {"method": "POST", "path": "/api/v1/jobs/{job_id}/rescore", "kind": "json", "status": "planned"},
+    "jobs.delete": {"method": "DELETE", "path": "/api/v1/jobs/{job_id}", "kind": "json", "status": "planned"},
+    "health.get": {"method": "GET", "path": "/api/v1/health", "kind": "json", "status": "planned"},
+    "stats.get": {"method": "GET", "path": "/api/v1/stats", "kind": "json", "status": "planned"},
+    "dashboard.get": {"method": "GET", "path": "/dashboard/{job_id}", "kind": "html", "status": "planned"}
+  }
+}

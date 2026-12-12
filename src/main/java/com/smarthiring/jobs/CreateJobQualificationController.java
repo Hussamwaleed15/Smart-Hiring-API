@@ -13,7 +13,7 @@ final class CreateJobQualificationController {
 
     @RestController
     @RequestMapping("/api/v1")
-    @ConditionalOnProperty(name = "qualification.mode", havingValue = "create", matchIfMissing = true)
+    @ConditionalOnProperty(name = "qualification.mode", havingValue = "create")
     static class Authorized {
         @PostMapping("/jobs")
         @ResponseStatus(HttpStatus.CREATED)
@@ -22,7 +22,7 @@ final class CreateJobQualificationController {
 
     @RestController
     @RequestMapping("/api/v1")
-    @ConditionalOnProperty(name = "qualification.mode", havingValue = "extra")
+    @ConditionalOnProperty(name = "qualification.mode", havingValue = "extra", matchIfMissing = true)
     static class Extra {
         @PostMapping("/jobs") String create() { return "created"; }
         @GetMapping("/debug") String debug() { return "debug"; }

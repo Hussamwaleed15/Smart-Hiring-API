@@ -21,7 +21,7 @@
       "owner": "Hussamwaleed15",
       "reviewer": "ahmedtaha808",
       "expected_pr_title": "Hussam_#8",
-      "expected_bases": ["main", "codex/ci-v2-validation-base"],
+      "expected_base": "main",
       "from_profiles": ["skeleton-v1"],
       "additions": ["jobs.create"],
       "suites": ["backend", "contract", "postgres", "concurrency", "failure"],

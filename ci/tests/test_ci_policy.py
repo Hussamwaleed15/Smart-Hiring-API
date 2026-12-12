@@ -112,12 +112,16 @@ class ScopeAuthorizationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def event(self, scopes=("issue-8",), author="Hussamwaleed15",
-              title="Hussam_#8", base="main", reviewer="ahmedtaha808"):
+              title="Hussam_#8", base="main", reviewer="ahmedtaha808",
+              head_sha="a" * 40):
         event = {
+            "number": 8,
             "pull_request": {
+                "number": 8,
                 "user": {"login": author},
                 "title": title,
-                "base": {"ref": base},
+                "base": {"ref": base, "sha": "b" * 40},
+                "head": {"sha": head_sha},
                 "requested_reviewers": [{"login": reviewer}] if reviewer else [],
                 "labels": [{"name": f"scope:{scope}"} for scope in scopes],
             }
@@ -126,12 +130,13 @@ class ScopeAuthorizationTests(unittest.TestCase):
         path.write_text(json.dumps(event), encoding="utf-8")
         return path, event
 
-    def context(self, event, *, assignee="Hussamwaleed15", state="open"):
+    def context(self, event, *, assignee="Hussamwaleed15", state="open", reviews=()):
         pr = event["pull_request"]
         path = self.directory / "context.json"
         path.write_text(json.dumps({
-            "authorization_evidence_version": 1,
+            "authorization_evidence_version": 2,
             "repository": "Hussamwaleed15/Smart-Hiring-API",
+            "event": scope_authorization.event_identity(pr),
             "pr": scope_authorization.pr_identity(pr),
             "scopes": scope_authorization.scope_names(
                 json.loads(self.policy.read_text(encoding="utf-8")), pr),
@@ -141,18 +146,52 @@ class ScopeAuthorizationTests(unittest.TestCase):
                 "state": state,
                 "assignees": [assignee] if assignee else [],
             }],
+            "reviews": list(reviews),
         }), encoding="utf-8")
         return path
 
-    def test_live_issue_owner_pr_author_and_reviewer_authorize_scope(self):
+    def test_requested_designated_reviewer_authorizes_ci_execution(self):
         event_path, event = self.event()
         scope_authorization.verify(self.policy, event_path, self.context(event))
+
+    def test_current_head_designated_approval_survives_request_removal(self):
+        event_path, event = self.event(reviewer=None)
+        reviews = [{"id": 1, "reviewer": "ahmedtaha808", "state": "APPROVED",
+                    "commit_id": "a" * 40, "submitted_at": "2026-12-12T10:00:00Z"}]
+        scope_authorization.verify(self.policy, event_path, self.context(event, reviews=reviews))
+
+    def test_stale_dismissed_unrelated_and_missing_approval_fail(self):
+        cases = [
+            [{"id": 1, "reviewer": "ahmedtaha808", "state": "APPROVED",
+              "commit_id": "c" * 40, "submitted_at": "2026-12-12T10:00:00Z"}],
+            [{"id": 1, "reviewer": "ahmedtaha808", "state": "APPROVED",
+              "commit_id": "a" * 40, "submitted_at": "2026-12-12T09:00:00Z"},
+             {"id": 2, "reviewer": "ahmedtaha808", "state": "DISMISSED",
+              "commit_id": "a" * 40, "submitted_at": "2026-12-12T10:00:00Z"}],
+            [{"id": 1, "reviewer": "other-reviewer", "state": "APPROVED",
+              "commit_id": "a" * 40, "submitted_at": "2026-12-12T10:00:00Z"}],
+            [],
+        ]
+        for reviews in cases:
+            with self.subTest(reviews=reviews):
+                event_path, event = self.event(reviewer=None)
+                with self.assertRaises(SystemExit):
+                    scope_authorization.verify(
+                        self.policy, event_path, self.context(event, reviews=reviews))
+
+    def test_live_pr_identity_cannot_drift_from_event(self):
+        event_path, event = self.event()
+        context = self.context(event)
+        evidence = json.loads(context.read_text(encoding="utf-8"))
+        evidence["pr"]["head_sha"] = "c" * 40
+        context.write_text(json.dumps(evidence), encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            scope_authorization.verify(self.policy, event_path, context)
 
     def test_label_alone_wrong_author_or_assignee_cannot_authorize(self):
         cases = [
             (dict(author="Mahmoudelsa7ed"), {}),
             ({}, dict(assignee="Mahmoudelsa7ed")),
-            (dict(reviewer=None), {}),
         ]
         for event_args, context_args in cases:
             with self.subTest(event_args=event_args, context_args=context_args):
@@ -185,11 +224,13 @@ class ScopeAuthorizationTests(unittest.TestCase):
         event_path, event = self.event(scopes=(), author="any-writer", title="infra")
         context = self.directory / "empty-context.json"
         context.write_text(json.dumps({
-            "authorization_evidence_version": 1,
+            "authorization_evidence_version": 2,
             "repository": "Hussamwaleed15/Smart-Hiring-API",
+            "event": scope_authorization.event_identity(event["pull_request"]),
             "pr": scope_authorization.pr_identity(event["pull_request"]),
             "scopes": [],
             "issues": [],
+            "reviews": [],
         }), encoding="utf-8")
         scope_authorization.verify(self.policy, event_path, context)
         with self.assertRaises(SystemExit):

@@ -22,6 +22,8 @@ not authorization. Only routes referenced by an approved profile or scope are pe
   approved base profile; after integration, central CI maintenance records the new approved profile.
 - Candidate copies of the policy, verifier, init script, or trusted test are not authoritative. CI uses the base
   checkout under \`trusted/ci\`.
+The trusted init script also declares the verifier's Testcontainers dependencies; a candidate cannot make route
+inventory compilation pass or fail merely by adding or omitting those libraries from its own build file.
 
 The only bootstrap exception is the first infrastructure-only CI V2 pull request. Its changed paths are restricted to
 \`ci/\`, this workflow and this document. Product paths cannot use candidate-supplied authorization or verification.

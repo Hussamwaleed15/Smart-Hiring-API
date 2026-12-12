@@ -1,5 +1,4 @@
 # Smart Hiring API - Reference (v1)
-<!-- intentional negative qualification mutation -->
 
 This is the **fixed contract** for the service. Any implementation (Python, Node, Go, Java...) must expose
 exactly these routes, request bodies and responses so that `scripts/simulator.py` and `scripts/watch.py`

@@ -1,0 +1,47 @@
+def trustedSource = System.getenv('TRUSTED_ROUTE_SOURCE')
+def trustedEvidence = System.getenv('TRUSTED_ROUTE_EVIDENCE')
+if (!trustedSource || !trustedEvidence) {
+    throw new GradleException('TRUSTED_ROUTE_SOURCE and TRUSTED_ROUTE_EVIDENCE are required')
+}
+
+allprojects {
+    afterEvaluate { project ->
+        if (project == rootProject && project.plugins.hasPlugin('java')) {
+            if (project.tasks.findByName('trustedRouteTest') != null) {
+                throw new GradleException('Candidate already defines reserved trustedRouteTest task')
+            }
+            project.sourceSets.create('trustedRouteTest') {
+                java.srcDir trustedSource
+                resources.srcDirs = []
+            }
+            project.configurations.trustedRouteTestImplementation.extendsFrom(
+                    project.configurations.testImplementation)
+            project.configurations.trustedRouteTestRuntimeOnly.extendsFrom(
+                    project.configurations.testRuntimeOnly)
+            // Trusted inventory must not depend on the candidate declaring its verifier dependencies.
+            project.dependencies.add('trustedRouteTestImplementation',
+                    'org.testcontainers:junit-jupiter:1.21.4')
+            project.dependencies.add('trustedRouteTestImplementation',
+                    'org.testcontainers:postgresql:1.21.4')
+            project.sourceSets.trustedRouteTest.compileClasspath =
+                    project.sourceSets.main.output +
+                    project.sourceSets.test.output +
+                    project.configurations.trustedRouteTestCompileClasspath
+            project.sourceSets.trustedRouteTest.runtimeClasspath =
+                    project.sourceSets.trustedRouteTest.output +
+                    project.sourceSets.trustedRouteTest.compileClasspath +
+                    project.configurations.trustedRouteTestRuntimeClasspath
+            project.tasks.register('trustedRouteTest', Test) {
+                description = 'Runs base-controlled route inventory qualification.'
+                group = 'verification'
+                testClassesDirs = project.sourceSets.trustedRouteTest.output.classesDirs
+                classpath = project.sourceSets.trustedRouteTest.runtimeClasspath
+                useJUnitPlatform()
+                systemProperty 'trusted.route.evidence', trustedEvidence
+                failFast = true
+                reports.junitXml.required = true
+                reports.html.required = false
+            }
+        }
+    }
+}

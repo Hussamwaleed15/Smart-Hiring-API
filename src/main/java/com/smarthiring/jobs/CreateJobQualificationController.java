@@ -13,7 +13,7 @@ final class CreateJobQualificationController {
 
     @RestController
     @RequestMapping("/api/v1")
-    @ConditionalOnProperty(name = "qualification.mode", havingValue = "create")
+    @ConditionalOnProperty(name = "qualification.mode", havingValue = "create", matchIfMissing = true)
     static class Authorized {
         @PostMapping("/jobs")
         @ResponseStatus(HttpStatus.CREATED)

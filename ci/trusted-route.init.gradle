@@ -13,13 +13,24 @@ allprojects {
             project.sourceSets.create('trustedRouteTest') {
                 java.srcDir trustedSource
                 resources.srcDirs = []
-                compileClasspath = project.sourceSets.main.output + project.sourceSets.test.compileClasspath
-                runtimeClasspath = output + compileClasspath + project.sourceSets.test.runtimeClasspath
             }
             project.configurations.trustedRouteTestImplementation.extendsFrom(
                     project.configurations.testImplementation)
             project.configurations.trustedRouteTestRuntimeOnly.extendsFrom(
                     project.configurations.testRuntimeOnly)
+            // Trusted inventory must not depend on the candidate declaring its verifier dependencies.
+            project.dependencies.add('trustedRouteTestImplementation',
+                    'org.testcontainers:junit-jupiter:1.21.4')
+            project.dependencies.add('trustedRouteTestImplementation',
+                    'org.testcontainers:postgresql:1.21.4')
+            project.sourceSets.trustedRouteTest.compileClasspath =
+                    project.sourceSets.main.output +
+                    project.sourceSets.test.output +
+                    project.configurations.trustedRouteTestCompileClasspath
+            project.sourceSets.trustedRouteTest.runtimeClasspath =
+                    project.sourceSets.trustedRouteTest.output +
+                    project.sourceSets.trustedRouteTest.compileClasspath +
+                    project.configurations.trustedRouteTestRuntimeClasspath
             project.tasks.register('trustedRouteTest', Test) {
                 description = 'Runs base-controlled route inventory qualification.'
                 group = 'verification'

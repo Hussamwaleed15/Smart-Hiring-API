@@ -30,7 +30,7 @@ final class CreateJobQualificationController {
 
     @RestController
     @RequestMapping("/api/v1")
-    @ConditionalOnProperty(name = "qualification.mode", havingValue = "wrong-method", matchIfMissing = true)
+    @ConditionalOnProperty(name = "qualification.mode", havingValue = "wrong-method")
     static class WrongMethod {
         @GetMapping("/jobs") String create() { return "wrong"; }
     }

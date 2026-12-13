@@ -16,5 +16,26 @@ should import the repository root as a Gradle project and use the Wrapper with a
 | REDIS_HOST / REDIS_PORT | localhost / 6379 |
 | AUTH / API_KEY | false / empty |
 
-Known limits: the `local` profile fixes the role, and the `test` profile fixes the role and API port,
-so APP_ROLE / APP_PORT do not override those values. No web server or routes exist yet.
+The Java application serves `POST /api/v1/jobs` on `APP_PORT`. Spring JDBC uses the
+`POSTGRES_*` settings above. The `local` and `test` profiles select the application role
+without changing the data source. The test profile's `smart-hiring.ports.api` value is
+configuration metadata. The embedded server binds to `server.port`.
+
+### Apply the database schema before starting the API
+
+Use the existing Flyway 11.20.3 deployment step against the intended PostgreSQL database.
+Set `FLYWAY_USER` and `FLYWAY_PASSWORD` in the Flyway environment using the deployment's
+database credentials. From the repository root, run the following with a Flyway CLI that
+can reach PostgreSQL:
+
+```sh
+flyway -url="jdbc:postgresql://${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-smart_hiring}" \
+  -locations="filesystem:src/main/resources/db/migration" -validateMigrationNaming=true migrate
+flyway -url="jdbc:postgresql://${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-smart_hiring}" \
+  -locations="filesystem:src/main/resources/db/migration" -validateMigrationNaming=true validate
+./gradlew bootRun
+```
+
+Application startup leaves schema management to Flyway. Use the configured PostgreSQL
+instance and the existing V1 and V2 migrations. Dependency-free configuration tests
+continue to run without provisioning a database.

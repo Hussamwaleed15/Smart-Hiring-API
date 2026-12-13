@@ -39,3 +39,13 @@ flyway -url="jdbc:postgresql://${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432
 Application startup leaves schema management to Flyway. Use the configured PostgreSQL
 instance and the existing V1 and V2 migrations. Dependency-free configuration tests
 continue to run without provisioning a database.
+
+### Create Job scoring weights
+
+Central engineering interpretation for Issue #8: each scoring weight is in the inclusive
+range `[0, 1]`, and the exact decimal sum must differ from `1.0` by at most `0.001`.
+Invalid weights return `422 INVALID_WEIGHTS`. Accepted numeric values are persisted
+without normalization. Downstream M4 scoring must clamp the raw final score to
+`[0, 100]` before rounding to two decimal places. This resolves the score-range and
+weight-tolerance requirements pending compatibility verification with the official
+executable reference. Issue #8 prepares the stored inputs for that downstream work.

@@ -143,6 +143,32 @@ class CreateJobPostgresIntegrationTests {
     }
 
     @Test
+    void rejectsInvalidWeightsWithoutWritingAndPersistsAcceptedWeightsUnnormalized() throws Exception {
+        for (String weights : new String[]{
+                weights("1.2", "-0.2", "0", "0"), weights("0.9989", "0", "0", "0"),
+                weights("1", "0.0011", "0", "0"), "{\"skills\":1}", "null"}) {
+            create(mvc, withField("\"weights\":" + weights).replace("2001", "2006"))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(content().json("""
+                            {"status":"error","code":"INVALID_WEIGHTS","message":"invalid scoring weights"}
+                            """, true));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM jobs WHERE job_id = 2006", Long.class)).isZero();
+        }
+        create(mvc, withField("\"weights\":" + weights("1", "0.001", "0", "0")).replace("2001", "2006"))
+                .andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("""
+                SELECT weights = '{"skills":1,"experience":0.001,"education":0,"text_similarity":0}'::jsonb
+                FROM jobs WHERE job_id = 2006
+                """, Boolean.class)).isTrue();
+        create(mvc, withField("\"weights\":" + weights("0.999", "0", "0", "0")).replace("2001", "2007"))
+                .andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("""
+                SELECT weights = '{"skills":0.999,"experience":0,"education":0,"text_similarity":0}'::jsonb
+                FROM jobs WHERE job_id = 2007
+                """, Boolean.class)).isTrue();
+    }
+
+    @Test
     void databaseUnavailabilityReturnsServiceUnavailable() throws Exception {
         var outage = new PostgreSQLContainer<>("postgres:17.7-alpine");
         String url;

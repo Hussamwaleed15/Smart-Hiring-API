@@ -59,6 +59,41 @@ class CreateJobContractTests {
     }
 
     @Test
+    void rejectsWeightsOutsideIndividualBoundsOrSumTolerance() throws Exception {
+        for (String weights : new String[]{
+                weights("-0.1", "0.5", "0.5", "0.1"),
+                weights("1.01", "0", "-0.01", "0"),
+                weights("1.2", "-0.2", "0", "0"),
+                weights("1.001", "0", "0", "0"),
+                weights("0.9989", "0", "0", "0"),
+                weights("1", "0.0011", "0", "0"),
+                "{\"skills\":1}", "null"}) {
+            create(mvc, withField("\"weights\":" + weights))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(content().json("""
+                            {"status":"error","code":"INVALID_WEIGHTS","message":"invalid scoring weights"}
+                            """, true));
+        }
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void acceptsInclusiveIndividualAndSumBoundaries() throws Exception {
+        for (String weights : new String[]{
+                weights("1", "0", "0", "0"),
+                weights("0.999", "0", "0", "0"),
+                weights("1", "0.001", "0", "0")}) {
+            create(mvc, withField("\"weights\":" + weights)).andExpect(status().isCreated());
+        }
+    }
+
+    static String weights(String skills, String experience, String education, String textSimilarity) {
+        return """
+                {"skills":%s,"experience":%s,"education":%s,"text_similarity":%s}
+                """.formatted(skills, experience, education, textSimilarity);
+    }
+
+    @Test
     void invalidBodiesAndFieldTypesAreRejected() throws Exception {
         for (String body : new String[]{"", "null", "[]"}) assertError(body, 400, "INVALID_BODY");
         assertError(MINIMAL.replace("2001", "\"2001\""), 400, "VALIDATION_ERROR");

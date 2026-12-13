@@ -101,9 +101,9 @@ approval requirement and never replaces it.
   ref SHA for that event, so the same exact-head and prospective-merge checks remain applicable.
 - A head push makes earlier head, merge and approval evidence stale. The new \`synchronize\` run must pass; only an
   approval whose \`commit_id\` equals the new head is accepted after the request is no longer pending.
-- A main-base change invalidates the old merge SHA. If GitHub does not emit a fresh PR run, the author must use
-  **Update branch** or push/rebase the PR head to create a new \`synchronize\` event. Re-running an old event is not
-  sufficient because its base SHA is intentionally immutable and will fail the live/event identity comparison.
+- A main-base change invalidates the old merge SHA. Verify both snapshots from a fresh PR or review event.
+  A submitted Comment review can refresh CI without changing the head. Updating the head requires a fresh
+  exact-head approval. Re-running an old event keeps its old base SHA.
 - A manual rerun is acceptable only for transient infrastructure failure when head and base SHAs are unchanged.
 
 ## Parallel development and promotion
@@ -122,16 +122,23 @@ approval requirement and never replaces it.
 
 ### Issue #8 baseline promotion
 
-Promotion is deliberately not pre-authorized. After the real Issue #8 PR passes at its exact head and prospective
-merge, central integration must freeze unrelated merges, merge Issue #8, then create a trusted policy-only promotion
-from that exact new main. The promotion adds a new permanent profile containing only \`POST /api/v1/jobs\` and the
-accepted Issue #8 mandatory identities; it does not add any planned route. Until that promotion is reviewed and
-merged, unrelated merges remain intentionally HOLD rather than silently accepting the new route.
+1. Land the independently reviewed infrastructure-only bridge before PR #48. The earlier trusted base sees two
+   skeleton snapshots when verifying the bridge PR. The new `create-job-v1` profile is inactive when the bridge lands.
+2. Freeze unrelated integrations and obtain a fresh run of PR #48 against the bridge on main. Keep the approved head
+   unchanged. If needed, a human can submit a Comment review to trigger the run. Check that Ahmed's exact-head
+   approval remains decisive and both hosted jobs pass against the new base and GitHub's ordered merge parents.
+   Stop if approval is no longer valid or protection would require changing the head.
+3. After explicit central authorization, use GitHub's **merge commit** method for PR #48. The profile activates
+   only when the exact approved commit is an ancestor of the trusted base SHA. Candidate head and prospective merge
+   history cannot supply that authority. Squash and rebase rewrite the commit identity and leave the profile inactive.
+4. Verify the approved head is an ancestor of the new main and qualify a fresh unscoped snapshot containing
+   `POST /api/v1/jobs`. The profile requires exactly that route, all eight Issue #8 identities, shared application
+   tests, and trusted runtime route evidence. Refresh parallel PR merge evidence before resuming integration.
 
-After promotion, parallel PRs must refresh their base. Their head can still match \`skeleton-v1\` when historical,
-while their new prospective merge must match the promoted create-job profile. Any omission of the accepted route or
-mandatory evidence, or any additional route, fails closed. Future routes require their own centrally reviewed scope
-and later promotion.
+The Issue #8 scope remains available during the transition. Historical route-free heads continue to match
+`skeleton-v1`. The workflow verifies event and snapshot identities before evaluating policy. An ancestry lookup
+error stops verification. Candidate checkout fetches full history so it can resolve both commit objects.
+Keep the approved head available through its published branch before integration. Once merged it is reachable from main.
 
 ## Hosted rollout
 

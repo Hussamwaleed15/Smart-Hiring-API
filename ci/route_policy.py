@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 
@@ -47,8 +48,24 @@ def selected_scopes(policy: dict, labels: str) -> list[str]:
     return sorted(result)
 
 
-def expected_candidates(policy: dict, scopes: list[str]):
-    profiles = policy["profiles"]
+def profile_is_active(profile: dict, base_sha: str | None) -> bool:
+    activation = profile.get("requires_base_ancestor")
+    if activation is None:
+        return True
+    if base_sha is None:
+        return False
+    if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (activation, base_sha)):
+        fail("Invalid trusted profile activation identity")
+    result = subprocess.run(["git", "merge-base", "--is-ancestor", activation, base_sha],
+                            capture_output=True, text=True, check=False)
+    if result.returncode not in (0, 1):
+        fail("Could not verify trusted profile ancestry")
+    return result.returncode == 0
+
+
+def expected_candidates(policy: dict, scopes: list[str], base_sha: str | None):
+    profiles = {name: profile for name, profile in policy["profiles"].items()
+                if profile_is_active(profile, base_sha)}
     if not scopes:
         return [(name, set(profile["routes"])) for name, profile in profiles.items()]
     allowed = set(profiles)
@@ -62,7 +79,8 @@ def expected_candidates(policy: dict, scopes: list[str]):
     return [(name, set(profiles[name]["routes"]) | additions) for name in sorted(allowed)]
 
 
-def verify(policy_path: Path, inventory_path: Path, labels: str, output: Path) -> None:
+def verify(policy_path: Path, inventory_path: Path, labels: str, output: Path,
+           base_sha: str | None = None) -> None:
     policy = load_json(policy_path)
     inventory = load_json(inventory_path)
     if inventory.get("trusted_evidence_version") != 1:
@@ -72,7 +90,7 @@ def verify(policy_path: Path, inventory_path: Path, labels: str, output: Path) -
     observed_keys = {route_key(route) for route in inventory.get("routes", [])}
     catalog = policy["routes"]
     scopes = selected_scopes(policy, labels)
-    candidates = expected_candidates(policy, scopes)
+    candidates = expected_candidates(policy, scopes, base_sha)
     matches = []
     diagnostics = []
     for profile, route_ids in candidates:
@@ -116,8 +134,9 @@ def main() -> None:
     parser.add_argument("inventory", type=Path)
     parser.add_argument("labels")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--base-sha")
     args = parser.parse_args()
-    verify(args.policy, args.inventory, args.labels, args.output)
+    verify(args.policy, args.inventory, args.labels, args.output, args.base_sha)
 
 
 if __name__ == "__main__":

@@ -33,7 +33,11 @@ record CreateJobRequest(long jobId, String title, String description, String loc
             for (String field : List.of("skills", "experience", "education", "text_similarity")) {
                 JsonNode value = node.path(field);
                 if (!value.isNumber()) throw JobRequestException.invalidWeights();
-                values.add(value.decimalValue());
+                BigDecimal weight = value.decimalValue();
+                if (weight.compareTo(BigDecimal.ZERO) < 0 || weight.compareTo(BigDecimal.ONE) > 0) {
+                    throw JobRequestException.invalidWeights();
+                }
+                values.add(weight);
             }
             BigDecimal sum = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
             if (sum.subtract(BigDecimal.ONE).abs().compareTo(new BigDecimal("0.001")) > 0) {

@@ -1,8 +1,14 @@
 spring:
   application:
     name: smart-hiring-api
-  main:
-    web-application-type: none
+  flyway:
+    enabled: false # Apply migrations through the existing Flyway deployment step.
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:smart_hiring}
+    username: ${POSTGRES_USER:smart_hiring}
+    password: ${POSTGRES_PASSWORD:}
+    hikari:
+      connection-timeout: 2000
 
 server:
   port: ${APP_PORT:8000}

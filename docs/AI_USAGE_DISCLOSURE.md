@@ -13,3 +13,6 @@ required disclosure format still needs confirmation; any stricter academic polic
 
 M1-T02: Claude drafted the Compose file, Dockerfile, connectivity script and Docker guide.
 Mahmoud is responsible for running, reviewing and being able to explain them.
+
+M1-T03: Claude drafted the messaging classes, topic catalog, tests, Compose changes and Kafka guide.
+Mahmoud is responsible for running, reviewing and being able to explain them.

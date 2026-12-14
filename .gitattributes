@@ -1,1 +1,2 @@
 docker/*.sh text eol=lf
+src/main/resources/kafka/*.csv text eol=lf

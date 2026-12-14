@@ -44,6 +44,8 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # Topics come from src/main/resources/kafka/topics.csv (see kafka-init), never from a typo.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     ports:
       - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
     healthcheck:
@@ -52,6 +54,21 @@ services:
       timeout: 10s
       retries: 20
       start_period: 20s
+    networks: [backend]
+
+  # One-shot job: creates the topics listed in topics.csv. Run it with: docker compose run --rm kafka-init
+  kafka-init:
+    profiles: [tools]
+    image: apache/kafka:3.9.1
+    entrypoint: ["/bin/sh", "/kafka/kafka-init.sh"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    volumes:
+      - ./src/main/resources/kafka/topics.csv:/kafka/topics.csv:ro
+      - ./docker/kafka-init.sh:/kafka/kafka-init.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
     networks: [backend]
 
   # Optional: the application has no web server yet, so it starts and then exits.

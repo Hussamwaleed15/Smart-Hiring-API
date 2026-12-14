@@ -1,0 +1,5 @@
+topic,partitions,replication_factor,retention_ms,max_message_bytes
+applications,24,1,604800000,1048576
+applications.dlt,1,1,1209600000,1048576
+rescore,1,1,604800000,65536
+rescore.dlt,1,1,1209600000,65536

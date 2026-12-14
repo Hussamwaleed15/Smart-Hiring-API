@@ -14,7 +14,7 @@ Requires Docker Desktop (or Docker Engine with Compose v2).
 |---|---|---|
 | PostgreSQL | postgres:5432 | 127.0.0.1:5432 |
 | Redis | redis:6379 | 127.0.0.1:6379 |
-| Kafka | kafka:19092 | localhost:9092 |
+| Kafka | kafka:19092 | 127.0.0.1:9092 |
 
 All services share the private `backend` network. Host ports are bound to 127.0.0.1 only.
 

@@ -54,7 +54,7 @@ with open(sys.argv[1], "w", encoding="utf-8") as output:
 PY
 fi
 python3 "$root/route_policy.py" "$root/policy/routes.json" "$evidence/trusted-routes.json" \
-  "$labels" "$evidence/route-policy-result.json" | tee "$evidence/route-policy.txt"
+  "$labels" "$evidence/route-policy-result.json" --base-sha "$BASE_SHA" | tee "$evidence/route-policy.txt"
 if [[ "$backend_applicable" == 1 ]]; then
   python3 "$root/verify.py" junit build/test-results/test "$evidence/route-policy-result.json" \
     | tee "$evidence/junit.txt"

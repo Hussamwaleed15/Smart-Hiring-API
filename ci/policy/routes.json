@@ -7,6 +7,20 @@
     ["issue-8"]
   ],
   "profiles": {
+    "create-job-v1": {
+      "requires_base_ancestor": "66defd0f44105612b0e2fb0b77889f9bf93a4999",
+      "routes": ["jobs.create"],
+      "mandatory_tests": [
+        "com.smarthiring.jobs.CreateJobContractTests#minimalValidRequestReturnsExactCreatedResponse",
+        "com.smarthiring.jobs.CreateJobContractTests#malformedJsonReturnsInvalidJson",
+        "com.smarthiring.jobs.CreateJobContractTests#invalidJobReturnsUnprocessableEntity",
+        "com.smarthiring.jobs.CreateJobContractTests#invalidWeightsReturnInvalidWeights",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#persistsResolvedDefaults",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#duplicateJobIdReturnsConflict",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#concurrentDuplicateJobIdHasSingleWinner",
+        "com.smarthiring.jobs.CreateJobPostgresIntegrationTests#databaseUnavailabilityReturnsServiceUnavailable"
+      ]
+    },
     "skeleton-v1": {
       "routes": [],
       "mandatory_tests": [

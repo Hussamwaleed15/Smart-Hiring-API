@@ -10,3 +10,6 @@ Codex prepared and independently reran the Gradle migration against PR #38's ori
 
 The team remains responsible for verifying and understanding all submitted work. The instructor's
 required disclosure format still needs confirmation; any stricter academic policy applies.
+
+M1-T02: Claude drafted the Compose file, Dockerfile, connectivity script and Docker guide.
+Mahmoud is responsible for running, reviewing and being able to explain them.

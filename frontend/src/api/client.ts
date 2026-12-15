@@ -1,4 +1,15 @@
-import type { ApiErrorBody, JobView, LeaderboardResponse } from './types';
+import type {
+  ApiErrorBody,
+  CloseJobResponse,
+  CreateJobPayload,
+  CreateJobResponse,
+  DeleteJobResponse,
+  JobListResponse,
+  JobView,
+  LeaderboardResponse,
+  UpdateJobPayload,
+  UpdateJobResponse,
+} from './types';
 
 export class ApiClientError extends Error {
   readonly status: number;
@@ -33,7 +44,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       if (body.code) code = body.code;
       if (body.message) message = body.message;
     } catch {
-      // keep fallback HTTP error
+      code = `HTTP_${response.status}`;
     }
     throw new ApiClientError(response.status, code, message);
   }
@@ -41,11 +52,32 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 }
 
 export const smartHiringApi = {
-  listJobs: (status: 'all' | 'open' | 'closed' = 'all') =>
-    apiRequest<{ total: number; limit: number; offset: number; jobs: JobView[] }>(
-      `/jobs?status=${status}`
-    ),
+  listJobs: (status: 'all' | 'open' | 'closed' = 'all', limit = 20, offset = 0) =>
+    apiRequest<JobListResponse>(`/jobs?status=${status}&limit=${limit}&offset=${offset}`),
   getJob: (jobId: number) => apiRequest<JobView>(`/jobs/${jobId}`),
+  createJob: (payload: CreateJobPayload) =>
+    apiRequest<CreateJobResponse>('/jobs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateJob: (jobId: number, payload: UpdateJobPayload) =>
+    apiRequest<UpdateJobResponse>(`/jobs/${jobId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  closeJob: (jobId: number) =>
+    apiRequest<CloseJobResponse>(`/jobs/${jobId}/close`, {
+      method: 'POST',
+    }),
+  deleteJob: (jobId: number) =>
+    apiRequest<DeleteJobResponse>(`/jobs/${jobId}`, {
+      method: 'DELETE',
+    }),
+  triggerRescore: (jobId: number) =>
+    apiRequest<{ status: string; job_id: number; version: number; applications_queued: number }>(
+      `/jobs/${jobId}/rescore`,
+      { method: 'POST' }
+    ),
   getLeaderboard: (jobId: number, limit = 20) =>
     apiRequest<LeaderboardResponse>(`/jobs/${jobId}/leaderboard?limit=${limit}&include=breakdown`),
   health: () => apiRequest<{ status: string; time: string }>('/health'),

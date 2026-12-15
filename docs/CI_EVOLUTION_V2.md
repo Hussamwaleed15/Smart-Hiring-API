@@ -140,6 +140,26 @@ The Issue #8 scope remains available during the transition. Historical route-fre
 error stops verification. Candidate checkout fetches full history so it can resolve both commit objects.
 Keep the approved head available through its published branch before integration. Once merged it is reachable from main.
 
+### Issue #9 retrieval scope proposal
+
+The separate Issue #9 scope adds only `jobs.list` and `jobs.get` to `create-job-v1`.
+It cannot activate from a skeleton base: the trusted base must contain the exact
+Issue #8 commit named by `create-job-v1`. Scope selection still requires the live
+Issue #9 title, open assignment, PR author, designated reviewer authorization and
+the sole `scope:issue-9` label. The scope requires all eight accepted Issue #8 tests
+and the eight reviewed `JobRetrievalPostgresTests` methods. The expected runtime
+inventory is exactly POST `/api/v1/jobs`, GET `/api/v1/jobs`, and GET
+`/api/v1/jobs/{job_id}`. The trusted base, never candidate policy files, selects
+this authorization for both head and prospective merge.
+
+This policy candidate must be reviewed and merged separately before an Issue #9
+product PR can qualify. After Issue #9 receives final product and integration
+approval, promote its approved head by a later ancestry-gated profile containing
+all three routes and all sixteen Issue #8/#9 test identities. Do not add that
+profile or its activation SHA before approval. Historical skeleton and
+`create-job-v1` branches remain valid. A main advance invalidates earlier
+prospective-merge evidence and requires fresh head/merge verification.
+
 ## Hosted rollout
 
 CI V2 must first be reviewed and merged as an infrastructure-only change. Hosted qualification should then run

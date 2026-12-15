@@ -45,6 +45,68 @@ export interface JobView {
   updated_at: string;
 }
 
+export interface CreateJobPayload {
+  job_id: number;
+  title: string;
+  description: string;
+  location?: string | null;
+  remote: boolean;
+  required_skills: RequiredSkill[];
+  nice_to_have_skills: string[];
+  min_years_experience: number;
+  min_education: EducationLevel;
+  weights: ScoringWeights;
+  top_n: number;
+  blind_review: boolean;
+  closes_at?: string | null;
+}
+
+export interface UpdateJobPayload {
+  title?: string;
+  description?: string;
+  location?: string | null;
+  remote?: boolean;
+  required_skills?: RequiredSkill[];
+  nice_to_have_skills?: string[];
+  min_years_experience?: number;
+  min_education?: EducationLevel;
+  weights?: ScoringWeights;
+  top_n?: number;
+  blind_review?: boolean;
+  closes_at?: string | null;
+}
+
+export interface JobListResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  jobs: JobView[];
+}
+
+export interface CreateJobResponse {
+  status: 'created';
+  job_id: number;
+  version: number;
+}
+
+export interface UpdateJobResponse {
+  status: 'updated';
+  job_id: number;
+  version: number;
+  rescoring: boolean;
+}
+
+export interface CloseJobResponse {
+  status: 'closed';
+  job_id: number;
+  closed_at: string;
+}
+
+export interface DeleteJobResponse {
+  status: 'deleted';
+  job_id: number;
+}
+
 export interface LeaderboardEntry {
   rank: number | null;
   application_id: string;

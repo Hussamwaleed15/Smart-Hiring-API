@@ -1,0 +1,13 @@
+{
+  "application_id": "run1-2001-000042",
+  "candidate": {
+    "name": "Sara Ali",
+    "email": "sara.ali@example.com",
+    "location": "Cairo"
+  },
+  "cv_text": "Backend engineer, 5 years. Python, Redis, Docker. MSc Computer Science...",
+  "skills": ["python", "redis", "docker"],
+  "years_experience": 5,
+  "education": "MASTER",
+  "submitted_at": "2025-02-01T09:12:05Z"
+}

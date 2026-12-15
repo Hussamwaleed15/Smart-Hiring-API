@@ -1,4 +1,4 @@
-# Defense-in-depth: internal planning must never be committed
+# Internal and private files
 internal-team-package/
 smart-hiring-api-internal-team-package/
 private-roster/
@@ -15,3 +15,5 @@ out/
 .vscode/
 *.iml
 .env
+frontend/node_modules/
+frontend/dist/

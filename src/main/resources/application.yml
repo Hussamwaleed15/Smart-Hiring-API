@@ -31,6 +31,15 @@ smart-hiring:
   redis:
     host: ${REDIS_HOST:localhost}
     port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    database: ${REDIS_DATABASE:0}
+    connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+    command-timeout: ${REDIS_COMMAND_TIMEOUT:1s}
+    pool:
+      max-active: ${REDIS_POOL_MAX_ACTIVE:16}
+      max-idle: ${REDIS_POOL_MAX_IDLE:8}
+      min-idle: ${REDIS_POOL_MIN_IDLE:2}
+      max-wait: ${REDIS_POOL_MAX_WAIT:500ms}
   auth:
     enabled: ${AUTH:false}
     api-key: ${API_KEY:}

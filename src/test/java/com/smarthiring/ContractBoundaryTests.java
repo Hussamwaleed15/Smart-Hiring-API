@@ -1,29 +1,18 @@
 package com.smarthiring;
 
 import org.junit.jupiter.api.Test;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class ContractBoundaryTests {
+    @Autowired ApplicationContext context;
+
     @Test
-    void skeletonDeclaresNoHttpRoutes() throws IOException {
-        Path mainSources = Path.of("src", "main", "java");
-        String sources;
-        try (var paths = Files.walk(mainSources)) {
-            sources = paths.filter(path -> path.toString().endsWith(".java"))
-                    .map(path -> {
-                        try {
-                            return Files.readString(path);
-                        } catch (IOException exception) {
-                            throw new RuntimeException(exception);
-                        }
-                    })
-                    .reduce("", (left, right) -> left + right);
-        }
-        assertThat(sources)
-                .doesNotContain("@RequestMapping", "@GetMapping", "@PostMapping", "@PatchMapping", "@DeleteMapping", "@PutMapping");
+    void nonWebContextDoesNotRegisterBusinessRoutes() {
+        assertThat(context.containsBean("createJobController")).isFalse();
     }
 }

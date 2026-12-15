@@ -2,7 +2,7 @@ spring:
   application:
     name: smart-hiring-api
   flyway:
-    enabled: false # Apply migrations through the existing Flyway deployment step.
+    enabled: false
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:smart_hiring}
     username: ${POSTGRES_USER:smart_hiring}
@@ -43,3 +43,7 @@ smart-hiring:
   auth:
     enabled: ${AUTH:false}
     api-key: ${API_KEY:}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    requests-per-second: ${RATE_LIMIT_RPS:20}
+    window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:1}

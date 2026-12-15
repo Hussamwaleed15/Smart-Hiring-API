@@ -1,0 +1,23 @@
+{
+  "application_id": "run1-2001-000099",
+  "job_id": 2001,
+  "candidate": {
+    "name": "Omar Hassan",
+    "email": "omar@example.com"
+  },
+  "skills": [],
+  "years_experience": 0,
+  "education": "NONE",
+  "processing_status": "QUEUED",
+  "score": null,
+  "rank": null,
+  "breakdown": null,
+  "matched_skills": null,
+  "missing_skills": null,
+  "knocked_out": false,
+  "decision": "NEW",
+  "job_version": 1,
+  "scored_version": null,
+  "applied_at": "2025-02-01T09:15:00Z",
+  "scored_at": null
+}

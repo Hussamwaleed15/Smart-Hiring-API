@@ -1,0 +1,12 @@
+{
+  "application_id": "m4-fix-0004",
+  "candidate": {
+    "name": "Lina Samir",
+    "email": "lina@example.com"
+  },
+  "cv_text": "Python, Kafka, Redis expert with 8 years experience and Master degree.",
+  "skills": [],
+  "years_experience": 0,
+  "education": "NONE",
+  "submitted_at": "2025-02-01T11:30:00Z"
+}

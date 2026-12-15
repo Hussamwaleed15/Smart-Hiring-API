@@ -1,0 +1,30 @@
+{
+  "application_id": "run1-2001-000042",
+  "job_id": 2001,
+  "candidate": {
+    "name": "Sara Ali",
+    "email": "sara.ali@example.com",
+    "phone": "+20100000000",
+    "location": "Cairo"
+  },
+  "skills": ["python", "redis", "docker"],
+  "years_experience": 5,
+  "education": "MASTER",
+  "processing_status": "SCORED",
+  "score": 71.5,
+  "rank": 12,
+  "breakdown": {
+    "skills": 0.67,
+    "experience": 1.0,
+    "education": 1.0,
+    "text_similarity": 0.4
+  },
+  "matched_skills": ["python", "redis", "docker"],
+  "missing_skills": ["kafka", "kubernetes"],
+  "knocked_out": false,
+  "decision": "NEW",
+  "job_version": 1,
+  "scored_version": 1,
+  "applied_at": "2025-02-01T09:12:05Z",
+  "scored_at": "2025-02-01T09:12:05Z"
+}

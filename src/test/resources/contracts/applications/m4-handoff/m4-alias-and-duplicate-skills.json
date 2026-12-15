@@ -1,0 +1,12 @@
+{
+  "application_id": "m4-fix-0002",
+  "candidate": {
+    "name": "Karim Nabil",
+    "email": "karim.nabil@example.com"
+  },
+  "cv_text": "Fullstack and platform engineer working with JS, Kubernetes, Postgres, Go, and C#.",
+  "skills": [" JS ", "javascript", "Node.js", "nodejs", "k8s", "Postgres", "golang", "C#"],
+  "years_experience": 4.5,
+  "education": "BACHELOR",
+  "submitted_at": "2025-02-01T10:00:00"
+}

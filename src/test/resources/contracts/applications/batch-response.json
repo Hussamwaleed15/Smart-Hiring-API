@@ -1,0 +1,10 @@
+{
+  "status": "accepted",
+  "accepted": 497,
+  "duplicates": 1,
+  "rejected": 2,
+  "errors": [
+    { "index": 17, "code": "DUPLICATE_APPLICATION" },
+    { "index": 301, "code": "INVALID_EMAIL" }
+  ]
+}

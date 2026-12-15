@@ -8,7 +8,6 @@ Technical documentation baseline for the Smart Hiring API. Only the backend foun
 - [Architecture baseline](docs/ARCHITECTURE.md) — approved technical direction and unresolved verification needs.
 - [Technical decisions](docs/DECISIONS.md).
 - [Testing policy](docs/TESTING_POLICY.md).
-- [Academic AI usage disclosure](docs/AI_USAGE_DISCLOSURE.md).
 
 ## Current state
 

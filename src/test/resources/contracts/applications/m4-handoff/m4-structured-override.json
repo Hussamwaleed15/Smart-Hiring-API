@@ -1,0 +1,13 @@
+{
+  "application_id": "m4-fix-0001",
+  "candidate": {
+    "name": "Sara Ali",
+    "email": "Sara.Ali@Example.com",
+    "location": "Cairo"
+  },
+  "cv_text": "Senior Java engineer with 12 years experience and PhD in AI.",
+  "skills": ["python", "redis", "docker"],
+  "years_experience": 5,
+  "education": "MASTER",
+  "submitted_at": "2025-02-01T09:12:05Z"
+}

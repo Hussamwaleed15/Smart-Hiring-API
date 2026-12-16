@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthiring.applications.ResolvedApplicationProfile;
 import com.smarthiring.persistence.ApplicationBatchWriter;
 import com.smarthiring.persistence.ApplicationWriteRecord;
+import com.smarthiring.ranking.AtomicScoreUpdater;
 import com.smarthiring.ranking.Decision;
 import com.smarthiring.ranking.LeaderboardRepository;
 import com.smarthiring.ranking.RankedApplicationRecord;
@@ -27,6 +28,7 @@ public class CompositeScoringResultSink implements ScoringResultSink {
     private final StringRedisTemplate redisTemplate;
     private final RedisKeySchema keySchema;
     private final LeaderboardRepository leaderboardRepository;
+    private final AtomicScoreUpdater atomicScoreUpdater;
     private final ApplicationBatchWriter batchWriter;
     private final SystemMetricsRegistry metricsRegistry;
     private final ObjectMapper objectMapper;
@@ -40,9 +42,22 @@ public class CompositeScoringResultSink implements ScoringResultSink {
             SystemMetricsRegistry metricsRegistry,
             Clock clock
     ) {
+        this(redisTemplate, keySchema, leaderboardRepository, null, batchWriter, metricsRegistry, clock);
+    }
+
+    public CompositeScoringResultSink(
+            StringRedisTemplate redisTemplate,
+            RedisKeySchema keySchema,
+            LeaderboardRepository leaderboardRepository,
+            AtomicScoreUpdater atomicScoreUpdater,
+            ApplicationBatchWriter batchWriter,
+            SystemMetricsRegistry metricsRegistry,
+            Clock clock
+    ) {
         this.redisTemplate = Objects.requireNonNull(redisTemplate, "redisTemplate must not be null");
         this.keySchema = Objects.requireNonNull(keySchema, "keySchema must not be null");
         this.leaderboardRepository = Objects.requireNonNull(leaderboardRepository, "leaderboardRepository must not be null");
+        this.atomicScoreUpdater = atomicScoreUpdater;
         this.batchWriter = Objects.requireNonNull(batchWriter, "batchWriter must not be null");
         this.metricsRegistry = Objects.requireNonNull(metricsRegistry, "metricsRegistry must not be null");
         this.objectMapper = new ObjectMapper();
@@ -94,7 +109,12 @@ public class CompositeScoringResultSink implements ScoringResultSink {
                 outcome.matchedSkills(),
                 outcome.missingSkills()
         );
-        leaderboardRepository.recordScoredApplication(rankedRecord);
+
+        if (atomicScoreUpdater != null) {
+            atomicScoreUpdater.applyScoredApplication(rankedRecord, now);
+        } else {
+            leaderboardRepository.recordScoredApplication(rankedRecord);
+        }
 
         ApplicationWriteRecord writeRecord = ApplicationWriteRecord.scored(
                 profile.applicationId(),

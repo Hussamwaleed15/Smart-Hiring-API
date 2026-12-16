@@ -1,11 +1,19 @@
 import type {
   ApiErrorBody,
+  ApplicationAcceptedResponse,
+  ApplicationDetailResponse,
+  ApplicationSubmissionPayload,
+  ChangeFeedResponse,
   CloseJobResponse,
   CreateJobPayload,
   CreateJobResponse,
+  Decision,
+  DecisionUpdateResponse,
   DeleteJobResponse,
   JobListResponse,
+  JobStatsResponse,
   JobView,
+  LeaderboardQueryParams,
   LeaderboardResponse,
   UpdateJobPayload,
   UpdateJobResponse,
@@ -23,7 +31,7 @@ export class ApiClientError extends Error {
   }
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -51,10 +59,34 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return (await response.json()) as T;
 }
 
+export function buildLeaderboardQuery(params: LeaderboardQueryParams = {}): string {
+  const search = new URLSearchParams();
+  if (params.limit !== undefined) search.set('limit', String(params.limit));
+  if (params.offset !== undefined) search.set('offset', String(params.offset));
+  if (params.min_score !== undefined && params.min_score > 0) {
+    search.set('min_score', String(params.min_score));
+  }
+  if (params.decision && params.decision !== 'ALL') {
+    search.set('decision', params.decision);
+  }
+  if (params.skill && params.skill.trim().length > 0) {
+    search.set('skill', params.skill.trim().toLowerCase());
+  }
+  if (params.include_knocked_out) {
+    search.set('include_knocked_out', 'true');
+  }
+  if (params.include_breakdown) {
+    search.set('include', 'breakdown');
+  }
+  const serialized = search.toString();
+  return serialized ? `?${serialized}` : '';
+}
+
 export const smartHiringApi = {
   listJobs: (status: 'all' | 'open' | 'closed' = 'all', limit = 20, offset = 0) =>
     apiRequest<JobListResponse>(`/jobs?status=${status}&limit=${limit}&offset=${offset}`),
   getJob: (jobId: number) => apiRequest<JobView>(`/jobs/${jobId}`),
+  getJobStats: (jobId: number) => apiRequest<JobStatsResponse>(`/jobs/${jobId}/stats`),
   createJob: (payload: CreateJobPayload) =>
     apiRequest<CreateJobResponse>('/jobs', {
       method: 'POST',
@@ -78,7 +110,28 @@ export const smartHiringApi = {
       `/jobs/${jobId}/rescore`,
       { method: 'POST' }
     ),
-  getLeaderboard: (jobId: number, limit = 20) =>
-    apiRequest<LeaderboardResponse>(`/jobs/${jobId}/leaderboard?limit=${limit}&include=breakdown`),
+  submitApplication: (jobId: number, payload: ApplicationSubmissionPayload) =>
+    apiRequest<ApplicationAcceptedResponse>(`/jobs/${jobId}/applications`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  uploadCvApplication: (jobId: number, formData: FormData) =>
+    apiRequest<ApplicationAcceptedResponse>(`/jobs/${jobId}/applications/upload`, {
+      method: 'POST',
+      body: formData,
+    }),
+  getApplication: (applicationId: string) =>
+    apiRequest<ApplicationDetailResponse>(`/applications/${encodeURIComponent(applicationId)}`),
+  getLeaderboard: (jobId: number, params: LeaderboardQueryParams = { limit: 20, include_breakdown: true }) =>
+    apiRequest<LeaderboardResponse>(`/jobs/${jobId}/leaderboard${buildLeaderboardQuery(params)}`),
+  updateDecision: (applicationId: string, decision: Decision, notes?: string) =>
+    apiRequest<DecisionUpdateResponse>(`/applications/${encodeURIComponent(applicationId)}/decision`, {
+      method: 'PATCH',
+      body: JSON.stringify(notes ? { decision, notes } : { decision }),
+    }),
+  getChanges: (jobId: number, afterSeq = 0, limit = 50) =>
+    apiRequest<ChangeFeedResponse>(`/jobs/${jobId}/changes?after_seq=${afterSeq}&limit=${limit}`),
+  buildStreamUrl: (jobId: number, afterSeq = 0) =>
+    `${API_BASE}/jobs/${jobId}/stream?after_seq=${afterSeq}`,
   health: () => apiRequest<{ status: string; time: string }>('/health'),
 };

@@ -3,18 +3,18 @@ package com.smarthiring.applications;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthiring.ranking.LeaderboardRepository;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @Configuration
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class ApplicationQueryConfiguration {
 
     @Bean
-    @ConditionalOnBean(JdbcTemplate.class)
     @ConditionalOnMissingBean(ApplicationQueryRepository.class)
     public ApplicationQueryRepository applicationQueryRepository(
             JdbcTemplate jdbcTemplate,
@@ -24,17 +24,19 @@ public class ApplicationQueryConfiguration {
     }
 
     @Bean
-    @ConditionalOnBean(StringRedisTemplate.class)
     @ConditionalOnMissingBean(RedisApplicationStubReader.class)
     public RedisApplicationStubReader redisApplicationStubReader(
-            StringRedisTemplate stringRedisTemplate,
+            ObjectProvider<StringRedisTemplate> stringRedisTemplateProvider,
             ObjectMapper objectMapper
     ) {
-        return new RedisApplicationStubReader(stringRedisTemplate, objectMapper);
+        StringRedisTemplate redisTemplate = stringRedisTemplateProvider.getIfAvailable();
+        if (redisTemplate == null) {
+            return null;
+        }
+        return new RedisApplicationStubReader(redisTemplate, objectMapper);
     }
 
     @Bean
-    @ConditionalOnBean(ApplicationQueryRepository.class)
     @ConditionalOnMissingBean(ApplicationQueryService.class)
     public ApplicationQueryService applicationQueryService(
             ApplicationQueryRepository queryRepository,

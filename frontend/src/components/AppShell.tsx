@@ -19,6 +19,9 @@ export function AppShell({ children }: AppShellProps) {
             <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
               Jobs
             </NavLink>
+            <NavLink to="/apply" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+              Apply / Submit CV
+            </NavLink>
             <NavLink to="/dashboard/2001" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
               Live Dashboard
             </NavLink>

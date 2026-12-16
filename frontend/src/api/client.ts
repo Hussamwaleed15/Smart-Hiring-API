@@ -1,5 +1,7 @@
 import type {
   ApiErrorBody,
+  ApplicationAcceptedResponse,
+  ApplicationSubmissionPayload,
   CloseJobResponse,
   CreateJobPayload,
   CreateJobResponse,
@@ -78,6 +80,16 @@ export const smartHiringApi = {
       `/jobs/${jobId}/rescore`,
       { method: 'POST' }
     ),
+  submitApplication: (jobId: number, payload: ApplicationSubmissionPayload) =>
+    apiRequest<ApplicationAcceptedResponse>(`/jobs/${jobId}/applications`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  uploadCvApplication: (jobId: number, formData: FormData) =>
+    apiRequest<ApplicationAcceptedResponse>(`/jobs/${jobId}/applications/upload`, {
+      method: 'POST',
+      body: formData,
+    }),
   getLeaderboard: (jobId: number, limit = 20) =>
     apiRequest<LeaderboardResponse>(`/jobs/${jobId}/leaderboard?limit=${limit}&include=breakdown`),
   health: () => apiRequest<{ status: string; time: string }>('/health'),

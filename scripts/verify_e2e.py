@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 
 BASE = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://localhost:8000"
-JOB_ID = 909001
+JOB_ID = int(time.time())
 
 
 def request(method, path, body=None, headers=None):
@@ -77,6 +77,10 @@ def main():
     assert_status("Route 6 POST /applications", 202, status, raw)
 
     status, raw = request("POST", f"/api/v1/jobs/{JOB_ID}/applications", app_payload)
+    assert_status("Route 6 Idempotent Replay -> 202", 202, status, raw)
+
+    dup_payload = dict(app_payload, application_id=f"e2e-{JOB_ID}-dup")
+    status, raw = request("POST", f"/api/v1/jobs/{JOB_ID}/applications", dup_payload)
     assert_status("Route 6 Duplicate Email -> 409", 409, status, raw)
 
     batch_payload = {

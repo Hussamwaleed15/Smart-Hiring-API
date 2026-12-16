@@ -15,6 +15,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public class JobAnalyticsConfiguration {
 
     @Bean
+    @ConditionalOnMissingBean(LeaderboardRepository.class)
+    public LeaderboardRepository leaderboardRepository(
+            StringRedisTemplate stringRedisTemplate,
+            ObjectMapper objectMapper
+    ) {
+        return new RedisLeaderboardRepository(stringRedisTemplate, objectMapper);
+    }
+
+    @Bean
     @ConditionalOnMissingBean(JobAnalyticsRepository.class)
     public JobAnalyticsRepository jobAnalyticsRepository(
             JdbcTemplate jdbcTemplate,

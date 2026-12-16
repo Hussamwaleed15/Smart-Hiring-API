@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smarthiring.system.SystemMetricsRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,6 +46,7 @@ public class ChangeFeedConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "smart-hiring.sse.pubsub-enabled", havingValue = "true")
     @ConditionalOnMissingBean(name = "jobChangePubSubContainer")
     public RedisMessageListenerContainer jobChangePubSubContainer(
             RedisConnectionFactory connectionFactory,

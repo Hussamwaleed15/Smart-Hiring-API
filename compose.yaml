@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-smart_hiring}
       POSTGRES_USER: ${POSTGRES_USER:-smart_hiring}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smart_hiring_dev}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -27,9 +27,9 @@ services:
       - --appendfsync
       - everysec
       - --requirepass
-      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - ${REDIS_PASSWORD:-smart_hiring_redis}
     environment:
-      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-smart_hiring_redis}
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
@@ -48,7 +48,6 @@ services:
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      # INTERNAL is for containers, EXTERNAL is for programs running on the host.
       KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://127.0.0.1:${KAFKA_PORT:-9092}
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
@@ -56,7 +55,6 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      # Topics come from src/main/resources/kafka/topics.csv (see kafka-init), never from a typo.
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     ports:
       - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
@@ -68,10 +66,9 @@ services:
       start_period: 20s
     networks: [backend]
 
-  # One-shot job: creates the topics listed in topics.csv. Run it with: docker compose run --rm kafka-init
   kafka-init:
-    profiles: [tools]
     image: apache/kafka:3.9.1
+    restart: "no"
     entrypoint: ["/bin/sh", "/kafka/kafka-init.sh"]
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
@@ -83,28 +80,33 @@ services:
         condition: service_healthy
     networks: [backend]
 
-  # Optional: the application has no web server yet, so it starts and then exits.
   app:
-    profiles: [app]
     build: .
+    ports:
+      - "${APP_PORT:-8000}:8000"
     environment:
-      APP_ROLE: api
+      APP_ROLE: ${APP_ROLE:-all}
+      APP_PORT: 8000
+      SPRING_FLYWAY_ENABLED: "true"
+      SMART_HIRING_SSE_PUBSUB_ENABLED: "true"
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-smart_hiring}
       POSTGRES_USER: ${POSTGRES_USER:-smart_hiring}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smart_hiring_dev}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-smart_hiring_redis}
+      AUTH: ${AUTH:-false}
+      API_KEY: ${API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     networks: [backend]
 
 networks:

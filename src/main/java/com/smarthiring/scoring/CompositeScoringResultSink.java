@@ -138,6 +138,7 @@ public class CompositeScoringResultSink implements ScoringResultSink {
                 OffsetDateTime.ofInstant(now, ZoneOffset.UTC)
         );
         batchWriter.enqueueApplication(writeRecord);
+        batchWriter.flushApplications();
         metricsRegistry.recordApplicationScored();
     }
 

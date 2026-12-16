@@ -1,21 +1,47 @@
-# Smart Hiring API
-
-Technical documentation baseline for the Smart Hiring API. Only the backend foundation (M1-T01) exists.
-
-## Technical documentation
-
-- [Exact API contract](docs/API_CONTRACT.md) — authoritative and preserved byte-for-byte.
-- [Architecture baseline](docs/ARCHITECTURE.md) — approved technical direction and unresolved verification needs.
-- [Technical decisions](docs/DECISIONS.md).
-- [Testing policy](docs/TESTING_POLICY.md).
-
-## Current state
-
-The repository has a backend skeleton and no business routes. See docs/CONFIGURATION.md. The official
-`simulator.py`, `watch.py`, and `mock_server.py` files are not available, so exact compatibility remains unverified.
-
-The backend uses Java 21, Spring Boot 3.5.16, and the checked-in Gradle 8.14.3 Wrapper. On Windows run
-`gradlew.bat clean build`; on macOS or Linux run `./gradlew clean build`. Import the repository root in IntelliJ IDEA
-as a Gradle project and select a Java 21 Gradle JVM.
-
-The team must make genuine contributions from each member's own account and comply with the applicable academic policy.
+Smart Hiring APIHigh-throughput, event-driven candidate screening, real-time CV scoring, and live recruiter leaderboard platform built with Java 21, Spring Boot 3.5, Apache Kafka 3.9, Redis 7.4, PostgreSQL 17, and React 18 + TypeScript.OverviewSmart Hiring API ingests thousands of job applications per second via single JSON submissions, CV file uploads (PDF, DOCX, TXT), and high-throughput batch endpoints (up to 1,000 applications / 20 MB per request). Applications are deduplicated atomically in Redis, published to Apache Kafka, scored asynchronously by horizontally scalable workers using deterministic weighted scoring and knockout rules, ranked live in Redis Sorted Sets, persisted in batches to PostgreSQL, and streamed in real time to a React recruiter dashboard over Server-Sent Events (SSE).Key CapabilitiesHigh-Throughput Event Pipeline: Decoupled REST ingestion and Kafka applications / rescore topics with application_id partitioning (acks=1, linger.ms=5, lz4 compression).Atomic Deduplication & Idempotency: Race-free one-application-per-email-per-job enforcement via Redis HSETNX (job:{id}:emails), idempotent replay detection (202 with "duplicate": true), and immediate QUEUED stub visibility.Deterministic Multi-Factor Scoring: Weighted matching across normalized skills (with canonical alias table), experience ratio, education hierarchy, and TF-IDF cosine text similarity, plus must_have knockout enforcement.Versioned Live Rescoring: Updating job scoring requirements automatically bumps version, triggers asynchronous rescoring via Kafka rescore, and protects scores monotonically so stale workers never overwrite newer versions.Sub-Millisecond Leaderboard & Live SSE: Hot-path ranking served directly from Redis Sorted Sets (ZREVRANGE) with exact deterministic tie-breaking, blind-review redaction, and real-time TOP_CHANGED / DECISION_CHANGED / JOB_UPDATED / JOB_CLOSED streaming.Security & Observability: Optional X-API-Key authentication (AUTH=1), Redis-backed per-IP sliding-window rate limiting (20 req/s on single/upload routes, batch exempt), live /api/v1/health dependency probes, and rolling throughput metrics at /api/v1/stats.Full Recruiter & Candidate Web Dashboard: React 18 + TypeScript + Vite interface for job management, drag-and-drop CV submission, live SSE leaderboard filtering, candidate detail drawers, and job analytics histograms.System Architectureflowchart LR
+    UI["React Dashboard / API Clients"] -->|REST & SSE| API["Spring Boot API (Java 21)"]
+    API -->|Atomic HSETNX & QUEUED Stub| REDIS["Redis 7.4 (AOF)"]
+    API -->|Publish application_id key| KAFKA["Apache Kafka 3.9 (KRaft)"]
+    KAFKA -->|Consume scoring-workers| WORKERS["Scoring & Rescore Workers"]
+    WORKERS -->|Atomic Lua ZSET + Pub/Sub| REDIS
+    WORKERS -->|Batch Versioned Upsert| PG["PostgreSQL 17.7 (Flyway)"]
+    API -->|Job CRUD & Search| PG
+    REDIS -->|SSE Fan-out job:id:pub| API
+Technology StackLayerTechnologyBackend RuntimeJava 21, Spring Boot 3.5.16, Spring Web, Spring JDBC, Spring Data Redis (Lettuce + Commons Pool 2)Build SystemGradle 8.14.3 (Kotlin DSL Wrapper)Message BrokerApache Kafka 3.9.1 (KRaft mode, applications & rescore topics, schema-version=1)In-Memory StoreRedis 7.4 Alpine (AOF persistence, Sorted Sets, Hashes, Pub/Sub)Durable DatabasePostgreSQL 17.7 + Flyway schema migrations (V1 / V2)Frontend DashboardReact 18, TypeScript, Vite 5, VitestTesting & CIJUnit 5, Spring MockMvc, Testcontainers (PostgreSQL, Redis, Kafka), GitHub ActionsContainerizationDocker & Docker Compose (compose.yaml)Scoring FormulaEvery non-knocked-out application receives a deterministic score from 0 to 100 (rounded to 2 decimals):$$\text{score} = 100 \times \left( w_{\text{skills}} \cdot S_{\text{skills}} + w_{\text{exp}} \cdot S_{\text{exp}} + w_{\text{edu}} \cdot S_{\text{edu}} + w_{\text{text}} \cdot S_{\text{text}} \right)$$Skills ($S_{\text{skills}}$): 0.85 * weighted_required_match + 0.15 * nice_to_have_match after lowercasing, trimming, and canonical alias normalization (js -> javascript, ts -> typescript, k8s -> kubernetes, postgres -> postgresql, node/node.js -> nodejs, golang -> go, c# -> csharp).Experience ($S_{\text{exp}}$): min(1, years_experience / min_years_experience) (or 1.0 when min_years_experience == 0).Education ($S_{\text{edu}}$): min(1, candidate_level / min_education_level) across NONE (0), HIGH_SCHOOL (1), BACHELOR (2), MASTER (3), PHD (4).Text Similarity ($S_{\text{text}}$): TF-IDF cosine similarity between job description and candidate cv_text.Knockout Rule: Missing any must_have: true skill sets knocked_out: true and excludes the candidate from ranked positions (rank: null).API Surface (19 Routes + Live Dashboard)Full request/response schemas and error codes are specified in docs/API_CONTRACT.md.#MethodPathPurposeStatus1POST/api/v1/jobsCreate a job posting2012GET/api/v1/jobsList jobs with status filter & pagination2003GET/api/v1/jobs/{job_id}Retrieve job details & live counters2004PATCH/api/v1/jobs/{job_id}Update job metadata or scoring criteria (auto-rescore)2005POST/api/v1/jobs/{job_id}/closeClose job & apply 7-day Redis TTL2006POST/api/v1/jobs/{job_id}/applicationsApply via JSON payload -> Kafka2027POST/api/v1/jobs/{job_id}/applications/uploadApply via CV file (PDF, DOCX, TXT, max 5 MB)2028POST/api/v1/jobs/{job_id}/applications/batchHigh-throughput batch apply (up to 1,000 / 20 MB)2029GET/api/v1/applications/{application_id}Retrieve single application, live rank & breakdown20010GET/api/v1/jobs/{job_id}/applicationsSearch & filter applications (paginated)20011PATCH/api/v1/applications/{application_id}/decisionSet recruiter decision (NEW, SHORTLISTED, REJECTED, HIRED)20012GET/api/v1/jobs/{job_id}/leaderboardHot-path ranked leaderboard from Redis20013GET/api/v1/jobs/{job_id}/changesCursor-based change feed (after_seq)20014GET/api/v1/jobs/{job_id}/streamReal-time Server-Sent Events (SSE) stream20015GET/api/v1/jobs/{job_id}/statsFunnel metrics, score histogram & skill coverage20016POST/api/v1/jobs/{job_id}/rescoreForce full asynchronous rescore20217DELETE/api/v1/jobs/{job_id}Cascade-delete job, applications & Redis keys20018GET/api/v1/healthDependency liveness & readiness probe20019GET/api/v1/statsGlobal ingestion throughput & queue lag counters200UIGET/dashboard/{job_id}Live recruiter & candidate web dashboard200Quick StartPrerequisitesDocker & Docker Compose (for PostgreSQL, Redis, Kafka, and containerized full stack)Java 21 (for local Gradle builds and tests)Node.js 20+ (for local frontend development)1. Configure Environmentcp .env.example .env
+Set POSTGRES_PASSWORD and REDIS_PASSWORD inside .env. Optional security toggles:AUTH=true and API_KEY=<secret> to require X-API-Key on protected endpoints.RATE_LIMIT_ENABLED=true and RATE_LIMIT_RPS=20 to control per-IP rate limits.2. Start Infrastructure & Services with Docker Composedocker compose up --build -d
+Verify service health:curl http://localhost:8000/api/v1/health
+3. Run the Frontend Locally (Optional Dev Mode)cd frontend
+npm install
+npm run dev
+Testing & VerificationBackend Unit & Contract Tests (Offline, No Docker Required)./gradlew test
+On Windows:gradlew.bat test
+Backend Integration Tests (Testcontainers: PostgreSQL, Redis, Kafka)./gradlew integrationTest
+Full Verification Build./gradlew clean build
+Frontend Unit Tests & Production Buildcd frontend
+npm test
+npm run build
+Project StructureSmart-Hiring-API/
+├── compose.yaml                          Docker Compose stack (Postgres, Redis, Kafka, API, Workers)
+├── build.gradle.kts                      Gradle 8.14.3 Kotlin DSL build & test tasks
+├── docs/                                 Authoritative specs (API_CONTRACT, ARCHITECTURE, KAFKA, REDIS)
+├── frontend/                             React 18 + TypeScript + Vite recruiter & candidate dashboard
+│   └── src/
+│       ├── api/                          Typed API client, DTOs & mock fixtures
+│       ├── components/                   AppShell, JobFormModal, CandidateDetailsDrawer, JobAnalyticsPanel
+│       ├── hooks/                        useJobStream (SSE with after_seq reconnect)
+│       └── pages/                        JobsOverviewPage, ApplyPage, DashboardPage
+└── src/
+    ├── main/java/com/smarthiring/
+    │   ├── applications/                 Validation, dedup, CV extraction/parsing, single/upload/batch APIs
+    │   ├── config/                       Typed SmartHiringProperties configuration
+    │   ├── jobs/                         Job CRUD, versioning, close/delete & rescore triggers
+    │   ├── messaging/                    Kafka topics, producer/consumer config & message codec
+    │   ├── persistence/                  Version-monotonic batch PostgreSQL writer
+    │   ├── ranking/                      Redis sorted-set leaderboard, tie-breaking & rebuild service
+    │   ├── redis/                        Redis key schema, connection pooling & recovery hooks
+    │   ├── scoring/                      Skill normalization, weighted matching & scoring engine
+    │   ├── security/                     API key authentication & Redis sliding-window rate limiter
+    │   └── system/                       Health probes & rolling system metrics (/health, /stats)
+    ├── main/resources/db/migration/      Flyway PostgreSQL migrations (V1, V2)
+    └── test/                             Unit, MockMvc contract & Testcontainers integration suites
+Documentation Indexdocs/API_CONTRACT.md — Authoritative contract for all 19 routes, scoring math, and Redis/DB schemas.docs/ARCHITECTURE.md — System design and module boundaries.docs/DATABASE_SCHEMA.md — PostgreSQL tables, constraints, and Flyway migrations.docs/KAFKA.md — Topic partitioning, producer/consumer settings, and message schemas.docs/REDIS.md — Key schema, AOF persistence, connection pooling, and rebuild hooks.docs/APPLICATION_VALIDATION_MATRIX.md — Exact validation rules and HTTP error mappings.docs/M3_TO_M4_APPLICATION_INTERFACE.md — Ingestion-to-scoring handoff contract.docs/CONFIGURATION.md — Environment variables and Spring Boot property precedence.docs/TESTING_POLICY.md — Unit, contract, and Testcontainers integration testing standards.TeamRoleMemberGitHubOwnershipM1Mahmoud El Sayed Abdel Galil@Mahmoudelsa7edPlatform Foundation, Docker Compose, Kafka, Redis, Auth & Rate Limiting, Health & StatsM2Hussam Waleed Sabry Abdelhalim@Hussamwaleed15PostgreSQL & Flyway Migrations, Job Lifecycle CRUD, Versioned Batch PersistenceM3Ahmed Mohamed Mohamed Taha El Sayed@ahmedtaha808Application Contracts, Atomic Redis Deduplication, Single/Upload/Batch Ingestion, CV ParsingM4Mohamed Hany Ali Ismail El Ghannam@Mohammedhany74Skill Normalization, Weighted Scoring & TF-IDF Engine, Kafka Workers, Rescore CoordinatorM5Mohamed Mosaad Ibrahim Mostafa@MoSaad887Redis Leaderboard & Tie-Breaking, Atomic Lua Updates, Search, Decisions, SSE Stream, AnalyticsM6Mohamed Osama@mohamed-osama12680React 18 + TypeScript Recruiter & Candidate Dashboard, Live SSE UI, Analytics & E2E Integration

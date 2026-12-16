@@ -24,7 +24,7 @@ High-throughput, event-driven candidate screening, real-time CV scoring, and liv
 
 ## System Architecture
 
-```
+```mermaid
 flowchart LR
     UI["React Dashboard / API Clients"] -->|REST & SSE| API["Spring Boot API (Java 21)"]
     API -->|Atomic HSETNX & QUEUED Stub| REDIS["Redis 7.4 (AOF)"]
@@ -70,7 +70,7 @@ $$
 
 ## API Surface (19 Routes + Live Dashboard)
 
-Full request/response schemas and error codes are specified in [docs/API_CONTRACT.md](https://www.google.com/search?q=docs%2FAPI_CONTRACT.md).
+Full request/response schemas and error codes are specified in [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
 
 | \# | Method | Path | Purpose | Status | 
 | ----- | ----- | ----- | ----- | ----- | 
@@ -95,6 +95,12 @@ Full request/response schemas and error codes are specified in [docs/API_CONTRAC
 | 19 | `GET` | `/api/v1/stats` | Global ingestion throughput & queue lag counters | `200` | 
 | UI | `GET` | `/dashboard/{job_id}` | Live recruiter & candidate web dashboard | `200` | 
 
+## Bonus Features (`/api/v1/bonus/**`)
+
+* **Webhooks:** `POST` / `GET` / `DELETE /api/v1/bonus/jobs/{job_id}/webhooks`
+* **Interviews:** `POST` / `GET /api/v1/bonus/applications/{application_id}/interviews`, `PATCH /api/v1/bonus/interviews/{interview_id}`
+* **Candidate Status:** `POST /api/v1/bonus/applications/{application_id}/status-token`, `GET /api/v1/bonus/candidate-status/{token}`
+
 ## Quick Start
 
 ### Prerequisites
@@ -105,7 +111,7 @@ Full request/response schemas and error codes are specified in [docs/API_CONTRAC
 
 * **Node.js 20+** (for local frontend development)
 
-### 1. Configure Environment
+### 1. Configure Environment (Optional - defaults work out of the box)
 
 ```
 cp .env.example .env
@@ -131,6 +137,9 @@ Verify service health:
 curl http://localhost:8000/api/v1/health
 
 ```
+
+
+Run full E2E verification (`python3 scripts/verify_e2e.py`) and open `http://localhost:8000`.
 
 ### 3. Run the Frontend Locally (Optional Dev Mode)
 
@@ -212,31 +221,31 @@ Smart-Hiring-API/
 
 ## Documentation Index
 
-* [docs/API_CONTRACT.md](https://www.google.com/search?q=docs%2FAPI_CONTRACT.md) — Authoritative contract for all 19 routes, scoring math, and Redis/DB schemas.
+* [docs/API_CONTRACT.md](docs/API_CONTRACT.md) — Authoritative contract for all 19 routes, scoring math, and Redis/DB schemas.
 
-* [docs/ARCHITECTURE.md](https://www.google.com/search?q=docs%2FARCHITECTURE.md) — System design and module boundaries.
+* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System design and module boundaries.
 
-* [docs/DATABASE_SCHEMA.md](https://www.google.com/search?q=docs%2FDATABASE_SCHEMA.md) — PostgreSQL tables, constraints, and Flyway migrations.
+* [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — PostgreSQL tables, constraints, and Flyway migrations.
 
-* [docs/KAFKA.md](https://www.google.com/search?q=docs%2FKAFKA.md) — Topic partitioning, producer/consumer settings, and message schemas.
+* [docs/KAFKA.md](docs/KAFKA.md) — Topic partitioning, producer/consumer settings, and message schemas.
 
-* [docs/REDIS.md](https://www.google.com/search?q=docs%2FREDIS.md) — Key schema, AOF persistence, connection pooling, and rebuild hooks.
+* [docs/REDIS.md](docs/REDIS.md) — Key schema, AOF persistence, connection pooling, and rebuild hooks.
 
-* [docs/APPLICATION_VALIDATION_MATRIX.md](https://www.google.com/search?q=docs%2FAPPLICATION_VALIDATION_MATRIX.md) — Exact validation rules and HTTP error mappings.
+* [docs/APPLICATION_VALIDATION_MATRIX.md](docs/APPLICATION_VALIDATION_MATRIX.md) — Exact validation rules and HTTP error mappings.
 
-* [docs/M3_TO_M4_APPLICATION_INTERFACE.md](https://www.google.com/search?q=docs%2FM3_TO_M4_APPLICATION_INTERFACE.md) — Ingestion-to-scoring handoff contract.
+* [docs/M3_TO_M4_APPLICATION_INTERFACE.md](docs/M3_TO_M4_APPLICATION_INTERFACE.md) — Ingestion-to-scoring handoff contract.
 
-* [docs/CONFIGURATION.md](https://www.google.com/search?q=docs%2FCONFIGURATION.md) — Environment variables and Spring Boot property precedence.
+* [docs/CONFIGURATION.md](docs/CONFIGURATION.md) — Environment variables and Spring Boot property precedence.
 
-* [docs/TESTING_POLICY.md](https://www.google.com/search?q=docs%2FTESTING_POLICY.md) — Unit, contract, and Testcontainers integration testing standards.
+* [docs/TESTING_POLICY.md](docs/TESTING_POLICY.md) — Unit, contract, and Testcontainers integration testing standards.
 
 ## Team
 
 | Role | Member | GitHub | Ownership | 
 | ----- | ----- | ----- | ----- | 
-| **M1** | Mahmoud El Sayed Abdel Galil | [@Mahmoudelsa7ed](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMahmoudelsa7ed) | Platform Foundation, Docker Compose, Kafka, Redis, Auth & Rate Limiting, Health & Stats | 
-| **M2** | Hussam Waleed Sabry Abdelhalim | [@Hussamwaleed15](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FHussamwaleed15) | PostgreSQL & Flyway Migrations, Job Lifecycle CRUD, Versioned Batch Persistence | 
-| **M3** | Ahmed Mohamed Mohamed Taha El Sayed | [@ahmedtaha808](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fahmedtaha808) | Application Contracts, Atomic Redis Deduplication, Single/Upload/Batch Ingestion, CV Parsing | 
-| **M4** | Mohamed Hany Ali Ismail El Ghannam | [@Mohammedhany74](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMohammedhany74) | Skill Normalization, Weighted Scoring & TF-IDF Engine, Kafka Workers, Rescore Coordinator | 
-| **M5** | Mohamed Mosaad Ibrahim Mostafa | [@MoSaad887](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMoSaad887) | Redis Leaderboard & Tie-Breaking, Atomic Lua Updates, Search, Decisions, SSE Stream, Analytics | 
-| **M6** | Mohamed Osama | [@mohamed-osama12680](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fmohamed-osama12680) | React 18 + TypeScript Recruiter & Candidate Dashboard, Live SSE UI, Analytics & E2E Integration | 
+| **M1** | Mahmoud El Sayed Abdel Galil | [@Mahmoudelsa7ed](https://github.com/Mahmoudelsa7ed) | Platform Foundation, Docker Compose, Kafka, Redis, Auth & Rate Limiting, Health & Stats | 
+| **M2** | Hussam Waleed Sabry Abdelhalim | [@Hussamwaleed15](https://github.com/Hussamwaleed15) | PostgreSQL & Flyway Migrations, Job Lifecycle CRUD, Versioned Batch Persistence | 
+| **M3** | Ahmed Mohamed Mohamed Taha El Sayed | [@ahmedtaha808](https://github.com/ahmedtaha808) | Application Contracts, Atomic Redis Deduplication, Single/Upload/Batch Ingestion, CV Parsing | 
+| **M4** | Mohamed Hany Ali Ismail El Ghannam | [@Mohammedhany74](https://github.com/Mohammedhany74) | Skill Normalization, Weighted Scoring & TF-IDF Engine, Kafka Workers, Rescore Coordinator | 
+| **M5** | Mohamed Mosaad Ibrahim Mostafa | [@MoSaad887](https://github.com/MoSaad887) | Redis Leaderboard & Tie-Breaking, Atomic Lua Updates, Search, Decisions, SSE Stream, Analytics | 
+| **M6** | Mohamed Osama | [@mohamed-osama12680](https://github.com/mohamed-osama12680) | React 18 + TypeScript Recruiter & Candidate Dashboard, Live SSE UI, Analytics & E2E Integration | 

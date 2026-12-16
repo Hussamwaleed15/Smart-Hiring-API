@@ -36,7 +36,7 @@ public class RescoreCoordinatorService {
         }
         int version = currentVersion.get();
         try {
-            rescoreEventPublisher.publishRescore(jobId, version);
+            rescoreEventPublisher.publish(jobId, version);
         } catch (RuntimeException exception) {
             throw new ApplicationContractException(
                     ApplicationErrorCode.UNAVAILABLE,

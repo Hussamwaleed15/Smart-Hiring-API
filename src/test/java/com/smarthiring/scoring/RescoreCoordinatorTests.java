@@ -66,7 +66,7 @@ class RescoreCoordinatorTests {
                 .andExpect(jsonPath("$.job_id").value(2001))
                 .andExpect(jsonPath("$.version").value(3));
 
-        verify(rescorePublisher).publishRescore(2001L, 3);
+        verify(rescorePublisher).publish(2001L, 3);
     }
 
     @Test

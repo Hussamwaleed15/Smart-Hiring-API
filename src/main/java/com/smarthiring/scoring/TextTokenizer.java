@@ -11,6 +11,7 @@ public final class TextTokenizer {
     private static final Pattern TOKEN_PATTERN = Pattern.compile("[a-z0-9][a-z0-9+#.-]*");
 
     private static final Set<String> STOPWORDS = Set.of(
+            "in", "on", "at", "to", "of", "by", "as", "an", "is", "it", "or", "be",
             "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
             "have", "has", "had", "not", "but", "you", "your", "our", "their", "will",
             "can", "all", "any", "into", "over", "under", "about", "more", "than", "also",

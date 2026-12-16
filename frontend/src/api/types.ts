@@ -107,6 +107,28 @@ export interface DeleteJobResponse {
   job_id: number;
 }
 
+export interface CandidateInput {
+  name: string;
+  email: string;
+  phone?: string;
+  location?: string;
+}
+
+export interface ApplicationSubmissionPayload {
+  application_id?: string;
+  candidate: CandidateInput;
+  cv_text: string;
+  skills?: string[];
+  years_experience?: number;
+  education?: EducationLevel;
+}
+
+export interface ApplicationAcceptedResponse {
+  status: 'accepted';
+  application_id: string;
+  duplicate?: boolean;
+}
+
 export interface LeaderboardEntry {
   rank: number | null;
   application_id: string;

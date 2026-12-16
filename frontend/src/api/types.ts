@@ -2,6 +2,14 @@ export type JobStatus = 'OPEN' | 'CLOSED';
 export type ProcessingStatus = 'QUEUED' | 'SCORED' | 'FAILED';
 export type Decision = 'NEW' | 'SHORTLISTED' | 'REJECTED' | 'HIRED';
 export type EducationLevel = 'NONE' | 'HIGH_SCHOOL' | 'BACHELOR' | 'MASTER' | 'PHD';
+export type ChangeEventType =
+  | 'RANK_UPDATED'
+  | 'TOP_CHANGED'
+  | 'KNOCKED_OUT'
+  | 'DECISION_CHANGED'
+  | 'RESCORE_STARTED'
+  | 'RESCORE_DONE'
+  | 'JOB_CLOSED';
 
 export interface RequiredSkill {
   name: string;
@@ -152,6 +160,43 @@ export interface LeaderboardResponse {
   limit: number;
   offset: number;
   entries: LeaderboardEntry[];
+}
+
+export interface LeaderboardQueryParams {
+  limit?: number;
+  offset?: number;
+  min_score?: number;
+  decision?: Decision | 'ALL';
+  skill?: string;
+  include_knocked_out?: boolean;
+  include_breakdown?: boolean;
+}
+
+export interface ChangeEvent {
+  seq: number;
+  type: ChangeEventType;
+  job_id: number;
+  application_id?: string;
+  name?: string;
+  score?: number;
+  old_rank?: number | null;
+  new_rank?: number | null;
+  decision?: Decision;
+  timestamp: string;
+}
+
+export interface ChangeFeedResponse {
+  job_id: number;
+  after_seq: number;
+  latest_seq: number;
+  events: ChangeEvent[];
+}
+
+export interface DecisionUpdateResponse {
+  status: 'updated';
+  application_id: string;
+  decision: Decision;
+  notes?: string;
 }
 
 export interface ApiErrorBody {

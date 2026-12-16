@@ -1,4 +1,4 @@
-import type { JobView, LeaderboardResponse } from './types';
+import type { ChangeEvent, JobView, LeaderboardResponse } from './types';
 
 export const MOCK_JOBS: JobView[] = [
   {
@@ -39,8 +39,84 @@ export const MOCK_LEADERBOARD: LeaderboardResponse = {
   limit: 20,
   offset: 0,
   entries: [
-    { rank: 1, application_id: 'run1-2001-009311', name: 'Mona Fathy', score: 96.0, decision: 'NEW', scored_version: 1 },
-    { rank: 2, application_id: 'run1-2001-000977', name: 'Karim Nabil', score: 95.5, decision: 'SHORTLISTED', scored_version: 1 },
-    { rank: 3, application_id: 'run1-2001-000042', name: 'Sara Ali', score: 71.5, decision: 'NEW', scored_version: 1 },
+    {
+      rank: 1,
+      application_id: 'run1-2001-009311',
+      name: 'Mona Fathy',
+      score: 96.0,
+      decision: 'NEW',
+      scored_version: 1,
+      breakdown: { skills: 98, experience: 95, education: 100, text_similarity: 91 },
+      matched_skills: ['python', 'kafka', 'redis'],
+      missing_skills: [],
+    },
+    {
+      rank: 2,
+      application_id: 'run1-2001-000977',
+      name: 'Karim Nabil',
+      score: 95.5,
+      decision: 'SHORTLISTED',
+      scored_version: 1,
+      breakdown: { skills: 96, experience: 94, education: 100, text_similarity: 92 },
+      matched_skills: ['python', 'kafka'],
+      missing_skills: ['redis'],
+    },
+    {
+      rank: 3,
+      application_id: 'run1-2001-000042',
+      name: 'Sara Ali',
+      score: 71.5,
+      decision: 'NEW',
+      scored_version: 1,
+      breakdown: { skills: 70, experience: 80, education: 85, text_similarity: 60 },
+      matched_skills: ['python', 'redis'],
+      missing_skills: ['kafka'],
+    },
   ],
 };
+
+export const MOCK_KNOCKED_OUT_ENTRIES = [
+  {
+    rank: null,
+    application_id: 'run1-2001-009999',
+    name: 'Tarek Adel',
+    score: 0.0,
+    decision: 'REJECTED' as const,
+    scored_version: 1,
+    breakdown: { skills: 0, experience: 40, education: 80, text_similarity: 25 },
+    matched_skills: ['redis'],
+    missing_skills: ['python', 'kafka'],
+  },
+];
+
+export const MOCK_CHANGE_EVENTS: ChangeEvent[] = [
+  {
+    seq: 12911,
+    type: 'TOP_CHANGED',
+    job_id: 2001,
+    application_id: 'run1-2001-009311',
+    name: 'Mona Fathy',
+    score: 96.0,
+    old_rank: null,
+    new_rank: 1,
+    timestamp: '2025-02-01T09:14:31Z',
+  },
+  {
+    seq: 12910,
+    type: 'DECISION_CHANGED',
+    job_id: 2001,
+    application_id: 'run1-2001-000977',
+    name: 'Karim Nabil',
+    decision: 'SHORTLISTED',
+    timestamp: '2025-02-01T09:14:28Z',
+  },
+  {
+    seq: 12909,
+    type: 'KNOCKED_OUT',
+    job_id: 2001,
+    application_id: 'run1-2001-009999',
+    name: 'Tarek Adel',
+    score: 0.0,
+    timestamp: '2025-02-01T09:14:20Z',
+  },
+];

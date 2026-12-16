@@ -208,8 +208,8 @@ class UploadApplicationTests {
     }
 
     private static byte[] createMinimalDocx(String line1, String line2) throws Exception {
-        String xml = "<?xml version="1.0" encoding="UTF-8"?>"
-                + "<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
                 + "<w:body>"
                 + "<w:p><w:r><w:t>" + line1 + "</w:t></w:r></w:p>"
                 + "<w:p><w:r><w:t>" + line2 + "</w:t></w:r></w:p>"
@@ -230,16 +230,9 @@ class UploadApplicationTests {
             deflater.write(content.getBytes(StandardCharsets.ISO_8859_1));
         }
         ByteArrayOutputStream pdf = new ByteArrayOutputStream();
-        pdf.write("%PDF-1.4
-1 0 obj
-<< /Filter /FlateDecode >>
-stream
-".getBytes(StandardCharsets.ISO_8859_1));
+        pdf.write("%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n".getBytes(StandardCharsets.ISO_8859_1));
         pdf.write(compressed.toByteArray());
-        pdf.write("
-endstream
-endobj
-%%EOF".getBytes(StandardCharsets.ISO_8859_1));
+        pdf.write("\nendstream\nendobj\n%%EOF".getBytes(StandardCharsets.ISO_8859_1));
         return pdf.toByteArray();
     }
 }

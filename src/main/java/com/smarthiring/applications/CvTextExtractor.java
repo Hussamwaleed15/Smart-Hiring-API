@@ -19,9 +19,9 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public class CvTextExtractor {
-    private static final Pattern PDF_STREAM_PATTERN = Pattern.compile("stream\r?\n([\s\S]*?)\r?\nendstream");
-    private static final Pattern PDF_TEXT_OBJECT_PATTERN = Pattern.compile("BT([\s\S]*?)ET");
-    private static final Pattern PDF_PAREN_STRING_PATTERN = Pattern.compile("\(([^()\\]*(?:\\.[^()\\]*)*)\)");
+    private static final Pattern PDF_STREAM_PATTERN = Pattern.compile("stream\\r?\\n([\\s\\S]*?)\\r?\\nendstream");
+    private static final Pattern PDF_TEXT_OBJECT_PATTERN = Pattern.compile("BT([\\s\\S]*?)ET");
+    private static final Pattern PDF_PAREN_STRING_PATTERN = Pattern.compile("\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)");
 
     public CvExtractionResult extract(String fileName, String contentType, byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
@@ -61,7 +61,7 @@ public class CvTextExtractor {
 
     private String extractTxt(byte[] bytes) {
         String raw = new String(bytes, StandardCharsets.UTF_8);
-        if (!raw.isEmpty() && raw.charAt(0) == '﻿') {
+        if (!raw.isEmpty() && raw.charAt(0) == '\uFEFF') {
             return raw.substring(1);
         }
         return raw;
@@ -95,8 +95,7 @@ public class CvTextExtractor {
                 String line = collectTextNodes(paragraphs.item(i));
                 if (!line.isBlank()) {
                     if (out.length() > 0) {
-                        out.append('
-');
+                        out.append('\n');
                     }
                     out.append(line.trim());
                 }
@@ -174,8 +173,7 @@ public class CvTextExtractor {
             String trimmed = line.toString().trim();
             if (!trimmed.isEmpty()) {
                 if (out.length() > 0) {
-                    out.append('
-');
+                    out.append('\n');
                 }
                 out.append(trimmed);
             }
@@ -186,14 +184,13 @@ public class CvTextExtractor {
         StringBuilder sb = new StringBuilder(value.length());
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == '\' && i + 1 < value.length()) {
+            if (c == '\\' && i + 1 < value.length()) {
                 char next = value.charAt(++i);
                 switch (next) {
-                    case 'n' -> sb.append('
-');
-                    case 'r' -> sb.append('');
-                    case 't' -> sb.append('	');
-                    case '(', ')', '\' -> sb.append(next);
+                    case 'n' -> sb.append('\n');
+                    case 'r' -> sb.append('\r');
+                    case 't' -> sb.append('\t');
+                    case '(', ')', '\\' -> sb.append(next);
                     default -> sb.append(next);
                 }
             } else {
@@ -227,6 +224,6 @@ public class CvTextExtractor {
     }
 
     private String sanitize(String text) {
-        return text.replace(" ", "").trim();
+        return text.replace("\0", "").trim();
     }
 }

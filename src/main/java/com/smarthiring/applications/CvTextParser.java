@@ -165,7 +165,7 @@ public class CvTextParser {
         if (term.isEmpty()) {
             return false;
         }
-        String regex = "(?<![a-z0-9_+#.])" + Pattern.quote(term) + "(?![a-z0-9_+#.])";
+        String regex = "(?<![a-z0-9_+#])(?<!\\.)" + Pattern.quote(term) + "(?![a-z0-9_+#])(?!\\.[a-z0-9])";
         return Pattern.compile(regex).matcher(lowerText).find();
     }
 }

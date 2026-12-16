@@ -1,4 +1,10 @@
-import type { ChangeEvent, JobView, LeaderboardResponse } from './types';
+import type {
+  ApplicationDetailResponse,
+  ChangeEvent,
+  JobStatsResponse,
+  JobView,
+  LeaderboardResponse,
+} from './types';
 
 export const MOCK_JOBS: JobView[] = [
   {
@@ -120,3 +126,97 @@ export const MOCK_CHANGE_EVENTS: ChangeEvent[] = [
     timestamp: '2025-02-01T09:14:20Z',
   },
 ];
+
+export const MOCK_APPLICATION_DETAILS: Record<string, ApplicationDetailResponse> = {
+  'run1-2001-009311': {
+    application_id: 'run1-2001-009311',
+    job_id: 2001,
+    candidate: {
+      name: 'Mona Fathy',
+      email: 'mona.fathy@example.com',
+      phone: '+20 100 555 0199',
+      location: 'Cairo',
+    },
+    cv_text:
+      'Staff Backend Engineer with 7 years building event-driven pipelines in Python, Kafka, Redis, Docker, and PostgreSQL. MSc Computer Science.',
+    skills: ['python', 'kafka', 'redis', 'docker', 'postgresql'],
+    years_experience: 7,
+    education: 'MASTER',
+    score: 96.0,
+    rank: 1,
+    knocked_out: false,
+    knockout_reasons: [],
+    breakdown: { skills: 98, experience: 95, education: 100, text_similarity: 91 },
+    matched_skills: ['python', 'kafka', 'redis'],
+    missing_skills: [],
+    decision: 'NEW',
+    notes: '',
+    processing_status: 'SCORED',
+    scored_version: 1,
+    applied_at: '2025-02-01T09:12:10Z',
+    scored_at: '2025-02-01T09:12:11Z',
+  },
+  'run1-2001-000977': {
+    application_id: 'run1-2001-000977',
+    job_id: 2001,
+    candidate: {
+      name: 'Karim Nabil',
+      email: 'karim.nabil@example.com',
+      location: 'Alexandria',
+    },
+    cv_text:
+      'Senior Distributed Systems Engineer with 6 years in Python, Kafka, Kubernetes, and PostgreSQL. MSc Distributed Computing.',
+    skills: ['python', 'kafka', 'kubernetes', 'postgresql'],
+    years_experience: 6,
+    education: 'MASTER',
+    score: 95.5,
+    rank: 2,
+    knocked_out: false,
+    knockout_reasons: [],
+    breakdown: { skills: 96, experience: 94, education: 100, text_similarity: 92 },
+    matched_skills: ['python', 'kafka'],
+    missing_skills: ['redis'],
+    decision: 'SHORTLISTED',
+    notes: 'Strong distributed systems background.',
+    processing_status: 'SCORED',
+    scored_version: 1,
+    applied_at: '2025-02-01T09:10:05Z',
+    scored_at: '2025-02-01T09:10:06Z',
+  },
+};
+
+export const MOCK_JOB_STATS: JobStatsResponse = {
+  job_id: 2001,
+  version: 1,
+  total_received: 12873,
+  total_scored: 12850,
+  total_knocked_out: 412,
+  average_score: 68.4,
+  median_score: 71.0,
+  p90_score: 89.5,
+  score_histogram: {
+    '0-9': 412,
+    '10-19': 210,
+    '20-29': 450,
+    '30-39': 820,
+    '40-49': 1340,
+    '50-59': 1890,
+    '60-69': 2410,
+    '70-79': 2650,
+    '80-89': 1860,
+    '90-100': 808,
+  },
+  top_skills: [
+    { skill: 'python', count: 10420 },
+    { skill: 'docker', count: 8140 },
+    { skill: 'redis', count: 6910 },
+    { skill: 'kafka', count: 5230 },
+    { skill: 'kubernetes', count: 3890 },
+  ],
+  decisions: {
+    NEW: 12410,
+    SHORTLISTED: 128,
+    REJECTED: 300,
+    HIRED: 12,
+  },
+};

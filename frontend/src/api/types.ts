@@ -137,6 +137,48 @@ export interface ApplicationAcceptedResponse {
   duplicate?: boolean;
 }
 
+export interface ApplicationDetailResponse {
+  application_id: string;
+  job_id: number;
+  candidate: CandidateInput;
+  cv_text: string;
+  skills: string[];
+  years_experience: number;
+  education: EducationLevel;
+  score: number;
+  rank: number | null;
+  knocked_out: boolean;
+  knockout_reasons: string[];
+  breakdown: ScoringWeights;
+  matched_skills: string[];
+  missing_skills: string[];
+  decision: Decision;
+  notes?: string;
+  processing_status: ProcessingStatus;
+  scored_version: number;
+  applied_at: string;
+  scored_at?: string | null;
+}
+
+export interface JobSkillStat {
+  skill: string;
+  count: number;
+}
+
+export interface JobStatsResponse {
+  job_id: number;
+  version: number;
+  total_received: number;
+  total_scored: number;
+  total_knocked_out: number;
+  average_score: number;
+  median_score: number;
+  p90_score: number;
+  score_histogram: Record<string, number>;
+  top_skills: JobSkillStat[];
+  decisions: Record<Decision, number>;
+}
+
 export interface LeaderboardEntry {
   rank: number | null;
   application_id: string;

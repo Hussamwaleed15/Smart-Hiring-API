@@ -1,6 +1,7 @@
 import type {
   ApiErrorBody,
   ApplicationAcceptedResponse,
+  ApplicationDetailResponse,
   ApplicationSubmissionPayload,
   ChangeFeedResponse,
   CloseJobResponse,
@@ -10,6 +11,7 @@ import type {
   DecisionUpdateResponse,
   DeleteJobResponse,
   JobListResponse,
+  JobStatsResponse,
   JobView,
   LeaderboardQueryParams,
   LeaderboardResponse,
@@ -84,6 +86,7 @@ export const smartHiringApi = {
   listJobs: (status: 'all' | 'open' | 'closed' = 'all', limit = 20, offset = 0) =>
     apiRequest<JobListResponse>(`/jobs?status=${status}&limit=${limit}&offset=${offset}`),
   getJob: (jobId: number) => apiRequest<JobView>(`/jobs/${jobId}`),
+  getJobStats: (jobId: number) => apiRequest<JobStatsResponse>(`/jobs/${jobId}/stats`),
   createJob: (payload: CreateJobPayload) =>
     apiRequest<CreateJobResponse>('/jobs', {
       method: 'POST',
@@ -117,6 +120,8 @@ export const smartHiringApi = {
       method: 'POST',
       body: formData,
     }),
+  getApplication: (applicationId: string) =>
+    apiRequest<ApplicationDetailResponse>(`/applications/${encodeURIComponent(applicationId)}`),
   getLeaderboard: (jobId: number, params: LeaderboardQueryParams = { limit: 20, include_breakdown: true }) =>
     apiRequest<LeaderboardResponse>(`/jobs/${jobId}/leaderboard${buildLeaderboardQuery(params)}`),
   updateDecision: (applicationId: string, decision: Decision, notes?: string) =>

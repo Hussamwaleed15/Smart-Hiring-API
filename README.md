@@ -111,7 +111,7 @@ Full request/response schemas and error codes are specified in [docs/API_CONTRAC
 
 * **Node.js 20+** (for local frontend development)
 
-### 1. Configure Environment (Optional - defaults work out of the box)
+### 1. Configure Environment (Optional - defaults work out of the box) (Optional - defaults work out of the box)
 
 ```
 cp .env.example .env

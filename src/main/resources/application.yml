@@ -1,6 +1,11 @@
 spring:
   application:
     name: smart-hiring-api
+  servlet:
+    multipart:
+      # Contract route 7 allows CV files up to 5 MB (Spring's default is 1 MB).
+      max-file-size: 5MB
+      max-request-size: 6MB
   flyway:
     enabled: false
   datasource:

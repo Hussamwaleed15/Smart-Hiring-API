@@ -10,6 +10,9 @@ public final class SecurityRouteMatcher {
             Pattern.compile("^/api/v1/jobs/[^/]+/applications/upload/?$");
     private static final Pattern APPLY_BATCH_ROUTE =
             Pattern.compile("^/api/v1/jobs/[^/]+/applications/batch/?$");
+    /** Candidate tracking link: the unguessable status token is itself the credential. */
+    private static final Pattern CANDIDATE_STATUS_ROUTE =
+            Pattern.compile("^/api/v1/bonus/(candidate-status|track)/[A-Za-z0-9_-]{16,128}/?$");
 
     private SecurityRouteMatcher() {
     }
@@ -30,7 +33,11 @@ public final class SecurityRouteMatcher {
         if (!path.equals(API_PREFIX) && !path.startsWith(API_PREFIX + "/")) {
             return false;
         }
-        return !isPublicCandidateSubmission(method, path);
+        return !isPublicCandidateSubmission(method, path) && !isCandidateStatusLookup(method, path);
+    }
+
+    public static boolean isCandidateStatusLookup(String method, String path) {
+        return "GET".equalsIgnoreCase(method) && path != null && CANDIDATE_STATUS_ROUTE.matcher(path).matches();
     }
 
     public static boolean isRateLimited(String method, String path) {

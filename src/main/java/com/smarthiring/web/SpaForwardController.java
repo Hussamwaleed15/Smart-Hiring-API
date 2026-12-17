@@ -11,7 +11,11 @@ public class SpaForwardController {
     @GetMapping(value = {
             "/apply",
             "/apply/{jobId}",
-            "/dashboard/{jobId}"
+            "/dashboard/{jobId}",
+            "/compare/{jobId}",
+            "/report/{jobId}",
+            "/monitoring",
+            "/track/{token}"
     })
     public String forwardToIndex() {
         return "forward:/index.html";

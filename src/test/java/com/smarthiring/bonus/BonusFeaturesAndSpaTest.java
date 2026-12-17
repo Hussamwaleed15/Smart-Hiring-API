@@ -104,5 +104,12 @@ class BonusFeaturesAndSpaTest {
                 .andExpect(forwardedUrl("/index.html"));
 
         assertEquals(200, mockMvc.perform(get("/apply")).andReturn().getResponse().getStatus());
+
+        // Bonus pages must also survive a reload / a link opened directly (candidate tracking links especially).
+        for (String route : new String[] {"/compare/2001", "/report/2001", "/monitoring", "/track/AbCdEf0123456789xyz"}) {
+            mockMvc.perform(get(route))
+                    .andExpect(status().isOk())
+                    .andExpect(forwardedUrl("/index.html"));
+        }
     }
 }

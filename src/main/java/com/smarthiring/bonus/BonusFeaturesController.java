@@ -103,9 +103,10 @@ public class BonusFeaturesController {
             @PathVariable("interview_id") String interviewId,
             @RequestBody UpdateInterviewRequest request
     ) {
-        Optional<BonusFeaturesService.InterviewSlot> updated = service.updateInterviewStatus(
+        Optional<BonusFeaturesService.InterviewSlot> updated = service.updateInterview(
                 interviewId,
-                request == null ? null : request.status()
+                request == null ? null : request.status(),
+                request == null ? null : request.scheduledAt()
         );
         if (updated.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -162,6 +163,30 @@ public class BonusFeaturesController {
         return ResponseEntity.ok(current);
     }
 
+    @GetMapping(path = "/jobs/{job_id}/interviews", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> listJobInterviews(@PathVariable("job_id") long jobId) {
+        return ResponseEntity.ok(Map.of("job_id", jobId, "interviews", service.listJobInterviews(jobId)));
+    }
+
+    @GetMapping(path = "/jobs/{job_id}/webhooks/{webhook_id}/deliveries", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> listDeliveries(
+            @PathVariable("job_id") long jobId,
+            @PathVariable("webhook_id") String webhookId
+    ) {
+        return ResponseEntity.ok(Map.of("webhook_id", webhookId, "deliveries", service.listDeliveries(jobId, webhookId)));
+    }
+
+    /** Candidate-facing tracking page data (public: the token is the credential; no score, rank or notes). */
+    @GetMapping(path = "/track/{token}", produces = "application/json")
+    public ResponseEntity<Object> track(@PathVariable("token") String token) {
+        Optional<BonusFeaturesService.CandidateTrackingView> view = service.trackingView(token);
+        if (view.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("status", "error", "code", "TOKEN_NOT_FOUND", "message", "invalid or expired link"));
+        }
+        return ResponseEntity.ok(view.get());
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiErrorResponse> handleBadRequest(IllegalArgumentException exception) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -186,7 +211,8 @@ public class BonusFeaturesController {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record UpdateInterviewRequest(
-            String status
+            String status,
+            @JsonProperty("scheduled_at") Instant scheduledAt
     ) {
     }
 }

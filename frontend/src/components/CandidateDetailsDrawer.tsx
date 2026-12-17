@@ -1,95 +1,85 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { smartHiringApi } from '../api/client';
-import { MOCK_APPLICATION_DETAILS } from '../api/mockFixtures';
+import { describeApiError, isAbortError, smartHiringApi } from '../api/client';
 import type { ApplicationDetailResponse, Decision, LeaderboardEntry } from '../api/types';
+import { InterviewsPanel } from './InterviewsPanel';
 import { ScoreBar } from './ScoreBar';
+import { StatePanel } from './StatePanel';
 import { StatusBadge } from './StatusBadge';
 
 interface CandidateDetailsDrawerProps {
   entry: LeaderboardEntry;
-  liveMode: boolean;
+  blindReview: boolean;
   onClose: () => void;
-  onDecisionSaved: (applicationId: string, decision: Decision, notes: string) => Promise<void>;
+  /** Must reject when the backend rejects, so the drawer never shows a false success. */
+  onDecisionSaved: (applicationId: string, decision: Decision, note: string) => Promise<void>;
 }
 
 const DECISIONS: Decision[] = ['NEW', 'SHORTLISTED', 'REJECTED', 'HIRED'];
 
-function buildFallbackDetail(entry: LeaderboardEntry): ApplicationDetailResponse {
-  const fixture = MOCK_APPLICATION_DETAILS[entry.application_id];
-  if (fixture) {
-    return { ...fixture, decision: entry.decision };
-  }
-  return {
-    application_id: entry.application_id,
-    job_id: 2001,
-    candidate: {
-      name: entry.name,
-      email: `${entry.application_id}@example.com`,
-    },
-    cv_text: 'Full CV text will load from the backend when connected.',
-    skills: entry.matched_skills ?? [],
-    years_experience: 4,
-    education: 'BACHELOR',
-    score: entry.score,
-    rank: entry.rank,
-    knocked_out: entry.rank === null,
-    knockout_reasons: entry.rank === null ? ['Missing required must-have skill'] : [],
-    breakdown: entry.breakdown ?? { skills: 0, experience: 0, education: 0, text_similarity: 0 },
-    matched_skills: entry.matched_skills ?? [],
-    missing_skills: entry.missing_skills ?? [],
-    decision: entry.decision,
-    notes: '',
-    processing_status: 'SCORED',
-    scored_version: entry.scored_version,
-    applied_at: new Date().toISOString(),
-  };
+function fmt(value: number | null | undefined): string {
+  return typeof value === 'number' ? value.toFixed(1) : '—';
 }
 
 export function CandidateDetailsDrawer({
   entry,
-  liveMode,
+  blindReview,
   onClose,
   onDecisionSaved,
 }: CandidateDetailsDrawerProps) {
-  const [detail, setDetail] = useState<ApplicationDetailResponse>(() => buildFallbackDetail(entry));
+  const [detail, setDetail] = useState<ApplicationDetailResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [decision, setDecision] = useState<Decision>(entry.decision);
-  const [notes, setNotes] = useState<string>(detail.notes ?? '');
+  const [note, setNote] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
+  const [saveResult, setSaveResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    let active = true;
-    const fallback = buildFallbackDetail(entry);
-    setDetail(fallback);
+    const controller = new AbortController();
+    setDetail(null);
+    setLoadError(null);
     setDecision(entry.decision);
-    setNotes(fallback.notes ?? '');
-
-    if (!liveMode) return;
+    setNote('');
+    setSaveResult(null);
     smartHiringApi
-      .getApplication(entry.application_id)
+      .getApplication(entry.application_id, controller.signal)
       .then((res) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setDetail(res);
         setDecision(res.decision);
-        setNotes(res.notes ?? '');
       })
-      .catch(() => {
-        return;
+      .catch((err) => {
+        if (isAbortError(err) || controller.signal.aborted) return;
+        setLoadError(describeApiError(err, 'Could not load this application.'));
       });
-    return () => {
-      active = false;
-    };
-  }, [entry, liveMode]);
+    return () => controller.abort();
+  }, [entry.application_id, entry.decision, reloadKey]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   async function handleSave(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
+    setSaveResult(null);
     try {
-      await onDecisionSaved(detail.application_id, decision, notes.trim());
-      setDetail((prev) => ({ ...prev, decision, notes: notes.trim() }));
+      await onDecisionSaved(entry.application_id, decision, note.trim());
+      setDetail((prev) => (prev ? { ...prev, decision } : prev));
+      setSaveResult({ ok: true, message: `Decision saved: ${decision}.` });
+    } catch (err) {
+      setSaveResult({ ok: false, message: `Not saved: ${describeApiError(err)}` });
     } finally {
       setSaving(false);
     }
   }
+
+  const title = blindReview ? `Candidate ${entry.application_id}` : (detail?.candidate.name ?? entry.name);
+  const rank = detail ? detail.rank : entry.rank;
 
   return (
     <div className="drawer-backdrop" role="presentation" onClick={onClose}>
@@ -103,10 +93,10 @@ export function CandidateDetailsDrawer({
         <div className="modal-header">
           <div>
             <h2 id="candidate-drawer-title" style={{ margin: 0, fontSize: '1.25rem' }}>
-              {detail.candidate.name}
+              {title}
             </h2>
             <code style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              {detail.application_id} · Rank {detail.rank ? `#${detail.rank}` : 'KNOCKED_OUT'}
+              {entry.application_id} · {rank ? `Rank #${rank}` : 'Not ranked'}
             </code>
           </div>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
@@ -114,81 +104,115 @@ export function CandidateDetailsDrawer({
           </button>
         </div>
 
-        <div className="drawer-section">
-          <div className="form-grid">
-            <div>
-              <div className="kpi-label">Email</div>
-              <div>{detail.candidate.email}</div>
-            </div>
-            <div>
-              <div className="kpi-label">Location & Phone</div>
-              <div>
-                {detail.candidate.location ?? 'Not specified'}
-                {detail.candidate.phone ? ` · ${detail.candidate.phone}` : ''}
+        {loadError ? (
+          <StatePanel
+            variant="error"
+            title="Application details unavailable"
+            description={loadError}
+            onRetry={() => setReloadKey((k) => k + 1)}
+          />
+        ) : !detail ? (
+          <StatePanel variant="loading" title="Loading application..." />
+        ) : (
+          <>
+            {!blindReview && (
+              <div className="drawer-section">
+                <div className="form-grid">
+                  <div>
+                    <div className="kpi-label">Email</div>
+                    <div>{detail.candidate.email}</div>
+                  </div>
+                  <div>
+                    <div className="kpi-label">Location & Phone</div>
+                    <div>
+                      {detail.candidate.location ?? 'Not specified'}
+                      {detail.candidate.phone ? ` · ${detail.candidate.phone}` : ''}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            <div className="drawer-section">
+              <div className="form-grid">
+                <div>
+                  <div className="kpi-label">Experience</div>
+                  <div>{detail.years_experience ?? '—'} years</div>
+                </div>
+                <div>
+                  <div className="kpi-label">Education</div>
+                  <div>{detail.education ?? '—'}</div>
+                </div>
               </div>
             </div>
-            <div>
-              <div className="kpi-label">Experience</div>
-              <div>{detail.years_experience} years</div>
-            </div>
-            <div>
-              <div className="kpi-label">Education</div>
-              <div>{detail.education}</div>
-            </div>
-          </div>
-        </div>
 
-        <div className="drawer-section">
-          <div className="form-section-header" style={{ marginBottom: 10 }}>
-            <strong>Score Breakdown</strong>
-            <StatusBadge label={detail.processing_status} />
-          </div>
-          <div style={{ marginBottom: 12 }}>
-            <ScoreBar score={detail.score} />
-          </div>
-          <div className="breakdown-detail-list">
-            <div className="weight-summary-row">
-              <span>Skills</span>
-              <strong>{detail.breakdown.skills.toFixed(1)}</strong>
+            <div className="drawer-section">
+              <div className="form-section-header" style={{ marginBottom: 10 }}>
+                <strong>Score Breakdown</strong>
+                <StatusBadge label={detail.knocked_out ? 'KNOCKED_OUT' : detail.processing_status} />
+              </div>
+              {detail.score !== null ? (
+                <>
+                  <div style={{ marginBottom: 12 }}>
+                    <ScoreBar score={detail.score} />
+                  </div>
+                  <div className="breakdown-detail-list">
+                    <div className="weight-summary-row">
+                      <span>Skills</span>
+                      <strong>{fmt(detail.breakdown?.skills)}</strong>
+                    </div>
+                    <div className="weight-summary-row">
+                      <span>Experience</span>
+                      <strong>{fmt(detail.breakdown?.experience)}</strong>
+                    </div>
+                    <div className="weight-summary-row">
+                      <span>Education</span>
+                      <strong>{fmt(detail.breakdown?.education)}</strong>
+                    </div>
+                    <div className="weight-summary-row">
+                      <span>Text Similarity</span>
+                      <strong>{fmt(detail.breakdown?.text_similarity)}</strong>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p style={{ color: 'var(--text-muted)' }}>
+                  {detail.processing_status === 'FAILED'
+                    ? 'Scoring failed for this application (for example an unreadable CV file).'
+                    : 'Scoring is still in progress.'}
+                </p>
+              )}
             </div>
-            <div className="weight-summary-row">
-              <span>Experience</span>
-              <strong>{detail.breakdown.experience.toFixed(1)}</strong>
-            </div>
-            <div className="weight-summary-row">
-              <span>Education</span>
-              <strong>{detail.breakdown.education.toFixed(1)}</strong>
-            </div>
-            <div className="weight-summary-row">
-              <span>Text Similarity</span>
-              <strong>{detail.breakdown.text_similarity.toFixed(1)}</strong>
-            </div>
-          </div>
-        </div>
 
-        <div className="drawer-section">
-          <strong style={{ display: 'block', marginBottom: 8 }}>Skills Match</strong>
-          <div className="skill-chips">
-            {detail.matched_skills.map((skill) => (
-              <span key={`m-${skill}`} className="skill-chip chip-matched">
-                ✓ {skill}
-              </span>
-            ))}
-            {detail.missing_skills.map((skill) => (
-              <span key={`x-${skill}`} className="skill-chip chip-missing">
-                ✕ {skill}
-              </span>
-            ))}
-          </div>
-        </div>
+            <div className="drawer-section">
+              <strong style={{ display: 'block', marginBottom: 8 }}>Skills Match</strong>
+              <div className="skill-chips">
+                {(detail.matched_skills ?? []).map((skill) => (
+                  <span key={`m-${skill}`} className="skill-chip chip-matched">
+                    ✓ {skill}
+                  </span>
+                ))}
+                {(detail.missing_skills ?? []).map((skill) => (
+                  <span key={`x-${skill}`} className="skill-chip chip-missing">
+                    ✕ {skill}
+                  </span>
+                ))}
+                {(detail.matched_skills ?? []).length + (detail.missing_skills ?? []).length === 0 && (
+                  <span style={{ color: 'var(--text-muted)' }}>No skill data yet.</span>
+                )}
+              </div>
+            </div>
+          </>
+        )}
 
-        <div className="drawer-section">
-          <strong style={{ display: 'block', marginBottom: 8 }}>Extracted CV Text</strong>
-          <pre className="cv-preview-box">{detail.cv_text}</pre>
-        </div>
+        {detail && <InterviewsPanel applicationId={detail.application_id} />}
 
         <form onSubmit={handleSave} className="drawer-section modal-form">
-          <strong>Recruiter Decision & Notes</strong>
+          <strong>Recruiter Decision & Note</strong>
+          {saveResult && (
+            <div className={saveResult.ok ? 'feedback-banner' : 'form-alert'} role={saveResult.ok ? 'status' : 'alert'}>
+              {saveResult.message}
+            </div>
+          )}
           <label className="form-field">
             <span>Decision</span>
             <select
@@ -204,12 +228,13 @@ export function CandidateDetailsDrawer({
             </select>
           </label>
           <label className="form-field">
-            <span>Recruiter Notes</span>
+            <span>Recruiter Note</span>
             <textarea
               rows={3}
-              aria-label="Recruiter Notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              aria-label="Recruiter Note"
+              maxLength={2000}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
               placeholder="Add interview feedback or shortlist notes..."
             />
           </label>

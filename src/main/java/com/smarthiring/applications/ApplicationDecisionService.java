@@ -46,9 +46,21 @@ public class ApplicationDecisionService {
                 ));
 
         Instant now = Instant.now(clock);
-        long seq = repository.recordDecisionChange(target.jobId(), applicationId, parsedDecision, now);
-        if (changePublisher != null) {
-            changePublisher.syncDecisionAndPublish(target.jobId(), applicationId, parsedDecision, seq, now);
+        java.util.OptionalLong appended = changePublisher != null
+                ? changePublisher.appendAtomically(target.jobId(), applicationId, parsedDecision, now)
+                : java.util.OptionalLong.empty();
+        if (appended.isPresent()) {
+            // Already in the Redis feed and published; store it durably under the same number.
+            repository.recordDecisionChange(target.jobId(), applicationId, parsedDecision, now, appended.getAsLong());
+        } else {
+            java.util.OptionalLong reserved = changePublisher != null
+                    ? changePublisher.reserveSeq(target.jobId())
+                    : java.util.OptionalLong.empty();
+            long seq = repository.recordDecisionChange(target.jobId(), applicationId, parsedDecision, now,
+                    reserved.isPresent() ? reserved.getAsLong() : null);
+            if (changePublisher != null) {
+                changePublisher.syncDecisionAndPublish(target.jobId(), applicationId, parsedDecision, seq, now);
+            }
         }
 
         return UpdateDecisionResponse.updated(applicationId, parsedDecision);

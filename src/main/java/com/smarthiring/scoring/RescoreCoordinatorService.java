@@ -63,7 +63,7 @@ public class RescoreCoordinatorService {
         for (ApplicationMessage application : applications) {
             applicationPublisher.publish(application);
         }
-        applicationSource.recordRescoreCompleted(jobId, currentVersion.get());
+        applicationSource.recordRescoreCompleted(jobId, currentVersion.get(), applications.size());
         return applications.size();
     }
 }

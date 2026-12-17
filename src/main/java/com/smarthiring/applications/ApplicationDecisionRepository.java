@@ -9,6 +9,12 @@ public interface ApplicationDecisionRepository {
 
     long recordDecisionChange(long jobId, String applicationId, ApplicationDecision decision, Instant timestamp);
 
+    /** Records the change with a sequence number already reserved in the shared feed counter (when non-null). */
+    default long recordDecisionChange(long jobId, String applicationId, ApplicationDecision decision, Instant timestamp,
+                                      Long reservedSeq) {
+        return recordDecisionChange(jobId, applicationId, decision, timestamp);
+    }
+
     record DecisionTarget(
             String applicationId,
             long jobId,

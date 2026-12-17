@@ -11,4 +11,8 @@ public interface RescoreApplicationSource {
     List<ApplicationMessage> loadApplicationsForJob(long jobId);
 
     void recordRescoreCompleted(long jobId, int version);
+
+    default void recordRescoreCompleted(long jobId, int version, int rescored) {
+        recordRescoreCompleted(jobId, version);
+    }
 }

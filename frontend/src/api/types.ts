@@ -2,14 +2,17 @@ export type JobStatus = 'OPEN' | 'CLOSED';
 export type ProcessingStatus = 'QUEUED' | 'SCORED' | 'FAILED';
 export type Decision = 'NEW' | 'SHORTLISTED' | 'REJECTED' | 'HIRED';
 export type EducationLevel = 'NONE' | 'HIGH_SCHOOL' | 'BACHELOR' | 'MASTER' | 'PHD';
-export type ChangeEventType =
-  | 'RANK_UPDATED'
-  | 'TOP_CHANGED'
-  | 'KNOCKED_OUT'
-  | 'DECISION_CHANGED'
-  | 'RESCORE_STARTED'
-  | 'RESCORE_DONE'
-  | 'JOB_CLOSED';
+/** Change types defined by the API contract (route 13/14). */
+export const CHANGE_EVENT_TYPES = [
+  'APPLICATION_SCORED',
+  'TOP_CHANGED',
+  'DECISION_CHANGED',
+  'JOB_UPDATED',
+  'RESCORE_COMPLETED',
+  'JOB_CLOSED',
+] as const;
+
+export type ChangeEventType = (typeof CHANGE_EVENT_TYPES)[number];
 
 export interface RequiredSkill {
   name: string;
@@ -137,46 +140,47 @@ export interface ApplicationAcceptedResponse {
   duplicate?: boolean;
 }
 
+/** Route 9. Scoring fields are null while QUEUED or FAILED. */
 export interface ApplicationDetailResponse {
   application_id: string;
   job_id: number;
   candidate: CandidateInput;
-  cv_text: string;
   skills: string[];
-  years_experience: number;
-  education: EducationLevel;
-  score: number;
-  rank: number | null;
-  knocked_out: boolean;
-  knockout_reasons: string[];
-  breakdown: ScoringWeights;
-  matched_skills: string[];
-  missing_skills: string[];
-  decision: Decision;
-  notes?: string;
+  years_experience: number | null;
+  education: EducationLevel | null;
   processing_status: ProcessingStatus;
-  scored_version: number;
+  score: number | null;
+  rank: number | null;
+  breakdown: ScoringWeights | null;
+  matched_skills: string[] | null;
+  missing_skills: string[] | null;
+  knocked_out: boolean;
+  decision: Decision;
+  job_version: number;
+  scored_version: number | null;
   applied_at: string;
-  scored_at?: string | null;
+  scored_at: string | null;
 }
 
-export interface JobSkillStat {
-  skill: string;
-  count: number;
-}
-
+/** Route 15, mirrors backend JobStatsResponse. */
 export interface JobStatsResponse {
   job_id: number;
-  version: number;
-  total_received: number;
-  total_scored: number;
-  total_knocked_out: number;
-  average_score: number;
-  median_score: number;
-  p90_score: number;
+  funnel: {
+    received: number;
+    queued: number;
+    scored: number;
+    failed: number;
+    knocked_out: number;
+    shortlisted: number;
+    rejected: number;
+    hired: number;
+  };
   score_histogram: Record<string, number>;
-  top_skills: JobSkillStat[];
-  decisions: Record<Decision, number>;
+  score: { avg: number; p50: number; p90: number; max: number };
+  skill_coverage: { skill: string; candidates: number; fraction: number }[];
+  most_missing_required: { skill: string; missing: number }[];
+  applications_per_minute: number;
+  scored_per_sec: number;
 }
 
 export interface LeaderboardEntry {
@@ -214,35 +218,118 @@ export interface LeaderboardQueryParams {
   include_breakdown?: boolean;
 }
 
+export interface TopEntry {
+  rank: number;
+  application_id: string;
+  name: string;
+  score: number;
+}
+
 export interface ChangeEvent {
   seq: number;
   type: ChangeEventType;
-  job_id: number;
+  ts: string;
   application_id?: string;
   name?: string;
   score?: number;
-  old_rank?: number | null;
-  new_rank?: number | null;
+  rank?: number | null;
+  knocked_out?: boolean;
   decision?: Decision;
-  timestamp: string;
+  version?: number;
+  rescored?: number;
+  top?: TopEntry[];
+}
+
+/** STATS SSE event: sent every second, not stored in the feed and has no seq. */
+export interface StreamStats {
+  received: number;
+  scored: number;
+  queued: number;
+  per_sec: number;
 }
 
 export interface ChangeFeedResponse {
   job_id: number;
-  after_seq: number;
-  latest_seq: number;
-  events: ChangeEvent[];
+  next_seq: number;
+  truncated: boolean;
+  changes: ChangeEvent[];
 }
 
 export interface DecisionUpdateResponse {
   status: 'updated';
   application_id: string;
   decision: Decision;
-  notes?: string;
 }
 
 export interface ApiErrorBody {
   status: 'error';
   code: string;
   message: string;
+}
+
+/** Route 19. */
+export interface SystemStats {
+  applications_received: number;
+  applications_scored: number;
+  applications_duplicate: number;
+  applications_rejected: number;
+  applications_failed: number;
+  queue_lag: number;
+  applications_per_sec: number;
+  scored_per_sec: number;
+  requests: number;
+  jobs: number;
+  sse_clients: number;
+  uptime_sec: number;
+}
+
+export interface Interview {
+  interview_id: string;
+  application_id: string;
+  interviewer: string;
+  scheduled_at: string;
+  meeting_link: string;
+  notes: string;
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  created_at: string;
+}
+
+export interface JobInterviewRow {
+  interview_id: string;
+  application_id: string;
+  candidate: string;
+  interviewer: string;
+  scheduled_at: string;
+  meeting_link: string;
+  status: Interview['status'];
+}
+
+export interface Webhook {
+  webhook_id: string;
+  job_id: number;
+  url: string;
+  events: string[];
+  created_at: string;
+  signing_secret?: string;
+}
+
+export interface WebhookDelivery {
+  delivery_id: number;
+  event_type: string;
+  event_seq: number | null;
+  attempts: number;
+  status_code: number | null;
+  succeeded: boolean;
+  error: string | null;
+  delivered_at: string;
+}
+
+export interface TrackingView {
+  application_id: string;
+  job_title: string;
+  job_status: string;
+  stage: string;
+  timeline: { key: string; label: string; done: boolean; at: string | null }[];
+  interviews: { scheduled_at: string; status: string; meeting_link: string }[];
+  checked_at: string;
 }

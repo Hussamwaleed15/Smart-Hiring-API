@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ApiClientError, smartHiringApi } from '../api/client';
-import { MOCK_JOBS } from '../api/mockFixtures';
+import { ApiClientError, describeApiError, smartHiringApi } from '../api/client';
+import { StatePanel } from '../components/StatePanel';
 import type {
   ApplicationAcceptedResponse,
   EducationLevel,
@@ -19,6 +19,16 @@ const EDUCATION_OPTIONS: EducationLevel[] = ['NONE', 'HIGH_SCHOOL', 'BACHELOR', 
 function hasSupportedExtension(fileName: string): boolean {
   const lower = fileName.toLowerCase();
   return ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+/** One id per submission attempt: a retry after a network error replays the same id, so the
+ *  backend answers `duplicate: true` instead of creating a second application. */
+function newApplicationId(jobId: number): string {
+  const random =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+      : Math.random().toString(36).slice(2, 18);
+  return `web-${jobId}-${random}`;
 }
 
 function formatBytes(bytes: number): string {
@@ -39,6 +49,8 @@ function mapApiErrorMessage(err: ApiClientError): string {
       return 'Unsupported file type. Upload a PDF, DOCX, or TXT file.';
     case 'RATE_LIMITED':
       return 'Too many submissions from your IP. Wait a moment and try again.';
+    case 'NETWORK_ERROR':
+      return 'Could not reach the server. Your application was NOT submitted — check your connection and press Submit again (it is safe to retry).';
     default:
       return `${err.code}: ${err.message}`;
   }
@@ -46,13 +58,15 @@ function mapApiErrorMessage(err: ApiClientError): string {
 
 export function ApplyPage() {
   const { jobId: paramJobId } = useParams();
-  const [jobs, setJobs] = useState<JobView[]>(MOCK_JOBS);
-  const [selectedJobId, setSelectedJobId] = useState<number>(() => {
+  const [jobs, setJobs] = useState<JobView[]>([]);
+  const [jobsState, setJobsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [jobsError, setJobsError] = useState<string | null>(null);
+  const [jobsReloadKey, setJobsReloadKey] = useState(0);
+  const [selectedJobId, setSelectedJobId] = useState<number | null>(() => {
     const parsed = Number.parseInt(paramJobId ?? '', 10);
-    return Number.isFinite(parsed) ? parsed : MOCK_JOBS[0].job_id;
+    return Number.isFinite(parsed) ? parsed : null;
   });
   const [mode, setMode] = useState<SubmissionMode>('upload');
-  const [liveMode, setLiveMode] = useState<boolean>(false);
 
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
@@ -67,36 +81,40 @@ export function ApplyPage() {
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<
-    (ApplicationAcceptedResponse & { offlinePreview?: boolean }) | null
-  >(null);
+  const [receipt, setReceipt] = useState<ApplicationAcceptedResponse | null>(null);
+  // Kept across retries of the same attempt; cleared after a confirmed submission.
+  const attemptIdRef = useRef<{ jobId: number; id: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    setJobsState('loading');
     smartHiringApi
-      .listJobs('open', 100, 0)
+      .listJobs('open', 100, 0, controller.signal)
       .then((response) => {
-        if (!active) return;
-        if (Array.isArray(response.jobs) && response.jobs.length > 0) {
-          setJobs(response.jobs);
-          setLiveMode(true);
-          if (!paramJobId) {
-            setSelectedJobId(response.jobs[0].job_id);
-          }
-        }
+        if (controller.signal.aborted) return;
+        const open = Array.isArray(response.jobs) ? response.jobs : [];
+        setJobs(open);
+        setJobsState('ready');
+        setJobsError(null);
+        setSelectedJobId((current) =>
+          current !== null && open.some((j) => j.job_id === current) ? current : (open[0]?.job_id ?? null)
+        );
       })
-      .catch(() => {
-        if (active) setLiveMode(false);
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setJobsState('error');
+        setJobsError(describeApiError(err, 'Could not load open positions.'));
       });
-    return () => {
-      active = false;
-    };
-  }, [paramJobId]);
+    return () => controller.abort();
+  }, [jobsReloadKey]);
+
+  const requestedJobMissing =
+    jobsState === 'ready' && paramJobId !== undefined && !jobs.some((j) => String(j.job_id) === paramJobId);
 
   const selectedJob = useMemo(
-    () => jobs.find((job) => job.job_id === selectedJobId) ?? jobs[0],
+    () => jobs.find((job) => job.job_id === selectedJobId) ?? null,
     [jobs, selectedJobId]
   );
 
@@ -140,6 +158,10 @@ export function ApplyPage() {
     setError(null);
     setReceipt(null);
 
+    if (selectedJobId === null || !selectedJob) {
+      setError('Select an open position first.');
+      return;
+    }
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
     if (!trimmedName) {
@@ -179,32 +201,29 @@ export function ApplyPage() {
       return;
     }
 
+    if (!attemptIdRef.current || attemptIdRef.current.jobId !== selectedJobId) {
+      attemptIdRef.current = { jobId: selectedJobId, id: newApplicationId(selectedJobId) };
+    }
+    const applicationId = attemptIdRef.current.id;
+
     setSubmitting(true);
     try {
-      if (!liveMode) {
-        const previewId = `preview-${selectedJobId}-${Date.now().toString().slice(-6)}`;
-        setReceipt({
-          status: 'accepted',
-          application_id: previewId,
-          offlinePreview: true,
-        });
-        return;
-      }
-
       let response: ApplicationAcceptedResponse;
       if (mode === 'upload' && selectedFile) {
         const formData = new FormData();
-        formData.append('file', selectedFile);
+        // Contract route 7: the file part is named `cv`.
+        formData.append('cv', selectedFile);
+        formData.append('application_id', applicationId);
         formData.append('name', trimmedName);
         formData.append('email', trimmedEmail);
         if (phone.trim()) formData.append('phone', phone.trim());
         if (location.trim()) formData.append('location', location.trim());
-        if (parsedSkillTags.length > 0) formData.append('skills', parsedSkillTags.join(','));
-        if (parsedYears !== undefined) formData.append('years_experience', String(parsedYears));
-        if (education) formData.append('education', education);
+        // Route 7 takes only cv/name/email/phone/location/application_id; skills, experience and
+        // education are extracted from the file by the backend.
         response = await smartHiringApi.uploadCvApplication(selectedJobId, formData);
       } else {
         response = await smartHiringApi.submitApplication(selectedJobId, {
+          application_id: applicationId,
           candidate: {
             name: trimmedName,
             email: trimmedEmail,
@@ -217,8 +236,11 @@ export function ApplyPage() {
           education: education || undefined,
         });
       }
+      attemptIdRef.current = null;
       setReceipt(response);
     } catch (err) {
+      // Only a network failure may be retried with the same id; a definite rejection starts over.
+      if (!(err instanceof ApiClientError && err.code === 'NETWORK_ERROR')) attemptIdRef.current = null;
       if (err instanceof ApiClientError) {
         setError(mapApiErrorMessage(err));
       } else {
@@ -240,9 +262,7 @@ export function ApplyPage() {
             Upload a PDF, DOCX, or TXT resume or paste structured CV text for instant scoring.
           </p>
         </div>
-        <span className={`badge ${liveMode ? 'badge-open' : 'badge-queued'}`}>
-          {liveMode ? 'Live API Connected' : 'Offline Preview'}
-        </span>
+
       </div>
 
       <div className="apply-layout">
@@ -282,7 +302,7 @@ export function ApplyPage() {
               </div>
               <p style={{ margin: '6px 0 12px', fontSize: '0.9rem' }}>
                 Application ID: <code>{receipt.application_id}</code>
-                {receipt.offlinePreview ? ' (Offline Preview Mode)' : ''}
+                {receipt.duplicate ? ' — this application was already received earlier.' : ''}
               </p>
               <div className="row-actions">
                 <Link className="btn btn-primary" to={`/dashboard/${selectedJobId}`}>
@@ -306,6 +326,29 @@ export function ApplyPage() {
             </div>
           )}
 
+          {jobsState === 'loading' && <StatePanel variant="loading" title="Loading open positions..." />}
+          {jobsState === 'error' && (
+            <StatePanel
+              variant="error"
+              title="Cannot load open positions"
+              description={jobsError ?? undefined}
+              onRetry={() => setJobsReloadKey((k) => k + 1)}
+            />
+          )}
+          {jobsState === 'ready' && jobs.length === 0 && (
+            <StatePanel
+              variant="empty"
+              title="No open positions"
+              description="There are no jobs accepting applications right now."
+            />
+          )}
+          {requestedJobMissing && (
+            <div className="form-alert" role="alert">
+              Job #{paramJobId} is closed or does not exist. Choose another open position.
+            </div>
+          )}
+
+          {jobsState === 'ready' && jobs.length > 0 && (
           <form onSubmit={handleSubmit} className="modal-form">
             {error && (
               <div className="form-alert" role="alert">
@@ -317,8 +360,12 @@ export function ApplyPage() {
               <span>Target Position</span>
               <select
                 aria-label="Target Position"
-                value={selectedJobId}
-                onChange={(e) => setSelectedJobId(Number.parseInt(e.target.value, 10))}
+                value={selectedJobId ?? ''}
+                disabled={jobs.length === 0}
+                onChange={(e) => {
+                  setSelectedJobId(Number.parseInt(e.target.value, 10));
+                  attemptIdRef.current = null;
+                }}
               >
                 {jobs.map((job) => (
                   <option key={job.job_id} value={job.job_id}>
@@ -444,6 +491,7 @@ export function ApplyPage() {
               </label>
             )}
 
+            {mode === 'json' && (
             <div className="form-section">
               <strong>Optional Structured Profile Overrides</strong>
               <label className="form-field">
@@ -493,6 +541,7 @@ export function ApplyPage() {
                 </label>
               </div>
             </div>
+            )}
 
             <div className="modal-footer">
               <Link className="btn btn-secondary" to="/">
@@ -503,6 +552,7 @@ export function ApplyPage() {
               </button>
             </div>
           </form>
+          )}
         </div>
 
         {selectedJob && (

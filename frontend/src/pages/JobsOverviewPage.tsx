@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { smartHiringApi } from '../api/client';
-import { MOCK_JOBS } from '../api/mockFixtures';
+import { describeApiError, isAbortError, smartHiringApi } from '../api/client';
 import type { CreateJobPayload, JobView } from '../api/types';
 import { JobFormModal } from '../components/JobFormModal';
 import { StatePanel } from '../components/StatePanel';
@@ -12,60 +11,68 @@ type StatusFilter = 'all' | 'open' | 'closed';
 const PAGE_SIZE = 10;
 
 export function JobsOverviewPage() {
-  const [jobs, setJobs] = useState<JobView[]>(MOCK_JOBS);
+  const [jobs, setJobs] = useState<JobView[]>([]);
+  const [total, setTotal] = useState<number>(0);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(0);
-  const [liveMode, setLiveMode] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [editingJob, setEditingJob] = useState<JobView | undefined>(undefined);
+  const [pendingDelete, setPendingDelete] = useState<JobView | null>(null);
+  const [busyJobId, setBusyJobId] = useState<number | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
+  // Server-side pagination (route 2: status, limit, offset). Only the latest request may update state.
   const loadJobs = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     try {
-      const response = await smartHiringApi.listJobs('all', 100, 0);
-      if (Array.isArray(response.jobs)) {
-        setJobs(response.jobs);
-        setLiveMode(true);
-      }
-    } catch {
-      setLiveMode(false);
+      const response = await smartHiringApi.listJobs(statusFilter, PAGE_SIZE, page * PAGE_SIZE, controller.signal);
+      if (controller.signal.aborted) return;
+      setJobs(Array.isArray(response.jobs) ? response.jobs : []);
+      setTotal(response.total ?? 0);
+      setLoadError(null);
+    } catch (err) {
+      if (isAbortError(err) || controller.signal.aborted) return;
+      setLoadError(describeApiError(err, 'Could not load jobs.'));
     } finally {
-      setLoading(false);
+      if (controllerRef.current === controller) setLoading(false);
     }
-  }, []);
+  }, [statusFilter, page]);
 
   useEffect(() => {
     void loadJobs();
+    return () => controllerRef.current?.abort();
   }, [loadJobs]);
 
-  const filteredJobs = useMemo(() => {
+  // Search narrows the current page only; route 2 has no text search parameter.
+  const visibleJobs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return jobs.filter((job) => {
-      if (statusFilter === 'open' && job.status !== 'OPEN') return false;
-      if (statusFilter === 'closed' && job.status !== 'CLOSED') return false;
-      if (!query) return true;
-      return (
+    if (!query) return jobs;
+    return jobs.filter(
+      (job) =>
         job.title.toLowerCase().includes(query) ||
         String(job.job_id).includes(query) ||
         (job.location ?? '').toLowerCase().includes(query)
-      );
-    });
-  }, [jobs, statusFilter, searchQuery]);
+    );
+  }, [jobs, searchQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
-  const pagedJobs = filteredJobs.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const pagedJobs = visibleJobs;
 
   const summary = useMemo(() => {
     const openCount = jobs.filter((j) => j.status === 'OPEN').length;
     const totalReceived = jobs.reduce((acc, j) => acc + j.counters.received, 0);
     const totalScored = jobs.reduce((acc, j) => acc + j.counters.scored, 0);
-    return { total: jobs.length, openCount, totalReceived, totalScored };
-  }, [jobs]);
+    return { total, openCount, totalReceived, totalScored };
+  }, [jobs, total]);
 
   const suggestedJobId = useMemo(() => {
     const maxId = jobs.reduce((max, j) => Math.max(max, j.job_id), 2000);
@@ -75,70 +82,25 @@ export function JobsOverviewPage() {
   async function handleSaveJob(payload: CreateJobPayload) {
     setSubmitting(true);
     setFeedback(null);
-    const nowIso = new Date().toISOString();
     try {
       if (modalMode === 'create') {
-        if (liveMode) {
-          await smartHiringApi.createJob(payload);
-          await loadJobs();
-        } else {
-          const created: JobView = {
-            job_id: payload.job_id,
-            title: payload.title,
-            description: payload.description,
-            location: payload.location ?? null,
-            remote: payload.remote,
-            required_skills: payload.required_skills,
-            nice_to_have_skills: payload.nice_to_have_skills,
-            min_years_experience: payload.min_years_experience,
-            min_education: payload.min_education,
-            weights: payload.weights,
-            top_n: payload.top_n,
-            blind_review: payload.blind_review,
-            closes_at: payload.closes_at ?? null,
-            status: 'OPEN',
-            version: 1,
-            counters: { received: 0, scored: 0, knocked_out: 0, shortlisted: 0 },
-            change_seq: 0,
-            created_at: nowIso,
-            updated_at: nowIso,
-          };
-          setJobs((prev) => [created, ...prev]);
-        }
-        setFeedback(`Job #${payload.job_id} created.`);
+        await smartHiringApi.createJob(payload);
+        setFeedback({ ok: true, message: `Job #${payload.job_id} created.` });
       } else if (modalMode === 'edit' && editingJob) {
-        if (liveMode) {
-          await smartHiringApi.updateJob(editingJob.job_id, payload);
-          await loadJobs();
-        } else {
-          setJobs((prev) =>
-            prev.map((job) =>
-              job.job_id === editingJob.job_id
-                ? {
-                    ...job,
-                    title: payload.title,
-                    description: payload.description,
-                    location: payload.location ?? null,
-                    remote: payload.remote,
-                    required_skills: payload.required_skills,
-                    nice_to_have_skills: payload.nice_to_have_skills,
-                    min_years_experience: payload.min_years_experience,
-                    min_education: payload.min_education,
-                    weights: payload.weights,
-                    top_n: payload.top_n,
-                    blind_review: payload.blind_review,
-                    closes_at: payload.closes_at ?? null,
-                    version: job.version + 1,
-                    updated_at: nowIso,
-                  }
-                : job
-            )
-          );
-        }
-        setFeedback(`Job #${editingJob.job_id} updated and rescore triggered.`);
+        const { job_id: _ignored, ...changes } = payload;
+        void _ignored;
+        const res = await smartHiringApi.updateJob(editingJob.job_id, changes);
+        setFeedback({
+          ok: true,
+          message: `Job #${editingJob.job_id} updated to v${res.version}${res.rescoring ? '; rescoring started' : ''}.`,
+        });
       }
       setModalMode(null);
       setEditingJob(undefined);
+      await loadJobs();
+    } catch (err) {
+      // Re-throw so the modal stays open and shows the backend's message.
+      throw new Error(describeApiError(err, 'Unable to save job.'));
     } finally {
       setSubmitting(false);
     }
@@ -146,40 +108,33 @@ export function JobsOverviewPage() {
 
   async function handleCloseJob(job: JobView) {
     setFeedback(null);
-    if (liveMode) {
-      try {
-        await smartHiringApi.closeJob(job.job_id);
-        await loadJobs();
-      } catch {
-        setFeedback(`Failed to close job #${job.job_id}.`);
-        return;
-      }
-    } else {
-      setJobs((prev) =>
-        prev.map((item) =>
-          item.job_id === job.job_id
-            ? { ...item, status: 'CLOSED', updated_at: new Date().toISOString() }
-            : item
-        )
-      );
+    setBusyJobId(job.job_id);
+    try {
+      await smartHiringApi.closeJob(job.job_id);
+      setFeedback({ ok: true, message: `Job #${job.job_id} closed.` });
+      await loadJobs();
+    } catch (err) {
+      setFeedback({ ok: false, message: `Failed to close job #${job.job_id}: ${describeApiError(err)}` });
+    } finally {
+      setBusyJobId(null);
     }
-    setFeedback(`Job #${job.job_id} closed.`);
   }
 
-  async function handleDeleteJob(job: JobView) {
+  async function confirmDeleteJob() {
+    const job = pendingDelete;
+    if (!job) return;
+    setPendingDelete(null);
     setFeedback(null);
-    if (liveMode) {
-      try {
-        await smartHiringApi.deleteJob(job.job_id);
-        await loadJobs();
-      } catch {
-        setFeedback(`Failed to delete job #${job.job_id}.`);
-        return;
-      }
-    } else {
-      setJobs((prev) => prev.filter((item) => item.job_id !== job.job_id));
+    setBusyJobId(job.job_id);
+    try {
+      await smartHiringApi.deleteJob(job.job_id);
+      setFeedback({ ok: true, message: `Job #${job.job_id} deleted.` });
+      await loadJobs();
+    } catch (err) {
+      setFeedback({ ok: false, message: `Failed to delete job #${job.job_id}: ${describeApiError(err)}` });
+    } finally {
+      setBusyJobId(null);
     }
-    setFeedback(`Job #${job.job_id} deleted.`);
   }
 
   return (
@@ -194,9 +149,6 @@ export function JobsOverviewPage() {
           </p>
         </div>
         <div className="header-actions">
-          <span className={`badge ${liveMode ? 'badge-open' : 'badge-queued'}`}>
-            {liveMode ? 'Live API' : 'Offline Preview'}
-          </span>
           <button
             type="button"
             className="btn btn-primary"
@@ -216,22 +168,39 @@ export function JobsOverviewPage() {
           <div className="kpi-value">{summary.total}</div>
         </div>
         <div className="card">
-          <div className="kpi-label">Open Roles</div>
+          <div className="kpi-label">Open (this page)</div>
           <div className="kpi-value">{summary.openCount}</div>
         </div>
         <div className="card">
-          <div className="kpi-label">Applications Received</div>
+          <div className="kpi-label">Received (this page)</div>
           <div className="kpi-value">{summary.totalReceived.toLocaleString()}</div>
         </div>
         <div className="card">
-          <div className="kpi-label">Applications Scored</div>
+          <div className="kpi-label">Scored (this page)</div>
           <div className="kpi-value">{summary.totalScored.toLocaleString()}</div>
         </div>
       </div>
 
       {feedback && (
-        <div className="feedback-banner" role="status">
-          {feedback}
+        <div className={feedback.ok ? 'feedback-banner' : 'form-alert'} role={feedback.ok ? 'status' : 'alert'}>
+          {feedback.message}
+        </div>
+      )}
+
+      {pendingDelete && (
+        <div className="form-alert" role="alertdialog" aria-labelledby="confirm-delete-text">
+          <p id="confirm-delete-text" style={{ margin: '0 0 10px' }}>
+            Delete job #{pendingDelete.job_id} “{pendingDelete.title}” and all of its applications? This cannot be
+            undone.
+          </p>
+          <div className="row-actions">
+            <button type="button" className="btn btn-danger" onClick={() => void confirmDeleteJob()}>
+              Yes, delete job #{pendingDelete.job_id}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setPendingDelete(null)}>
+              Cancel
+            </button>
+          </div>
         </div>
       )}
 
@@ -265,13 +234,24 @@ export function JobsOverviewPage() {
         />
       </div>
 
-      {loading && jobs.length === 0 ? (
+      {loadError && jobs.length > 0 && (
+        <div className="form-alert" role="alert">
+          {loadError} — showing the last loaded page.
+        </div>
+      )}
+      {loadError && jobs.length === 0 ? (
+        <StatePanel variant="error" title="Cannot load jobs" description={loadError} onRetry={() => void loadJobs()} />
+      ) : loading && jobs.length === 0 ? (
         <StatePanel variant="loading" title="Loading jobs..." />
       ) : pagedJobs.length === 0 ? (
         <StatePanel
           variant="empty"
-          title="No matching jobs"
-          description="Try clearing the search filter or create a new job posting."
+          title={total === 0 && statusFilter === 'all' && !searchQuery ? 'No jobs yet' : 'No matching jobs'}
+          description={
+            total === 0 && statusFilter === 'all' && !searchQuery
+              ? 'Create the first job posting to start receiving applications.'
+              : 'Try clearing the search filter or changing the status filter.'
+          }
         />
       ) : (
         <div className="card">
@@ -341,6 +321,7 @@ export function JobsOverviewPage() {
                         <button
                           type="button"
                           className="btn btn-secondary"
+                          disabled={busyJobId === job.job_id}
                           onClick={() => void handleCloseJob(job)}
                         >
                           Close
@@ -349,7 +330,8 @@ export function JobsOverviewPage() {
                       <button
                         type="button"
                         className="btn btn-danger"
-                        onClick={() => void handleDeleteJob(job)}
+                        disabled={busyJobId === job.job_id}
+                        onClick={() => setPendingDelete(job)}
                       >
                         Delete
                       </button>

@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit;
 @Component
 class KafkaRescoreEventPublisher implements RescoreEventPublisher {
     private final String bootstrapServers;
+    /** First send after a restart includes connection + metadata fetch; 3 s was observed to be too short. */
+    static final long SEND_TIMEOUT_SECONDS = 10;
     private volatile KafkaProducer<String, byte[]> producer;
 
     KafkaRescoreEventPublisher(SmartHiringProperties properties) {
@@ -26,10 +28,30 @@ class KafkaRescoreEventPublisher implements RescoreEventPublisher {
         try {
             KafkaProducer<String, byte[]> client = getOrCreateProducer();
             client.send(KafkaMessages.rescoreRecord(new RescoreMessage(jobId, (long) version)))
-                    .get(3, TimeUnit.SECONDS);
+                    .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception ex) {
             throw new JobRequestException(HttpStatus.SERVICE_UNAVAILABLE, "UNAVAILABLE", "kafka unavailable");
         }
+    }
+
+    /**
+     * Same as the application publisher: connect and fetch rescore-topic metadata in the background once the
+     * application is ready, so the first force-rescore after a restart is not answered with 503.
+     */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void warmUp() {
+        if (bootstrapServers == null || bootstrapServers.isBlank()) {
+            return;
+        }
+        Thread warmer = new Thread(() -> {
+            try {
+                getOrCreateProducer().partitionsFor(com.smarthiring.messaging.Topics.RESCORE);
+            } catch (RuntimeException ignored) {
+                // Kafka not reachable yet; publish() retries on demand.
+            }
+        }, "kafka-rescore-producer-warmup");
+        warmer.setDaemon(true);
+        warmer.start();
     }
 
     private KafkaProducer<String, byte[]> getOrCreateProducer() {

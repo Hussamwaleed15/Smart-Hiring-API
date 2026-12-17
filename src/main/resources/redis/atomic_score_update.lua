@@ -189,6 +189,25 @@ local prev_top_json = redis.call('GET', top_key)
 local top_changed = 0
 local result_seq = cur_seq
 
+-- Contract: exactly one APPLICATION_SCORED per scored application per job version (never coalesced).
+local scored_rank_json = 'null'
+if new_knocked_out ~= 'true' then
+    local zero_based = redis.call('ZRANK', exact_rank_key, new_rank_member)
+    if zero_based then
+        scored_rank_json = tostring(zero_based + 1)
+    end
+end
+result_seq = redis.call('HINCRBY', job_key, 'change_seq', 1)
+local scored_event_json = '{"seq":' .. tostring(result_seq)
+    .. ',"type":"APPLICATION_SCORED","ts":' .. cjson.encode(scored_at)
+    .. ',"application_id":' .. cjson.encode(app_id)
+    .. ',"score":' .. tostring(tonumber(score_str) or 0)
+    .. ',"rank":' .. scored_rank_json
+    .. ',"knocked_out":' .. ((new_knocked_out == 'true') and 'true' or 'false') .. '}'
+redis.call('RPUSH', changes_key, scored_event_json)
+redis.call('LTRIM', changes_key, -max_changes_cap, -1)
+redis.call('PUBLISH', pub_channel, scored_event_json)
+
 if prev_top_json ~= new_top_json then
     redis.call('SET', top_key, new_top_json)
     result_seq = redis.call('HINCRBY', job_key, 'change_seq', 1)

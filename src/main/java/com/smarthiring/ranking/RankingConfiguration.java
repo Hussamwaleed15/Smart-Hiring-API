@@ -34,14 +34,23 @@ public class RankingConfiguration {
         return new RedisLeaderboardRepository(stringRedisTemplate, objectMapper);
     }
 
+    /**
+     * Previously guarded by {@code @ConditionalOnBean({JdbcTemplate, LeaderboardRepository})}; on a regular
+     * configuration that condition is evaluated before the auto-configured JdbcTemplate exists, so the bean was never
+     * created. Dependencies are now resolved lazily.
+     */
     @Bean
-    @ConditionalOnBean({JdbcTemplate.class, LeaderboardRepository.class})
     @ConditionalOnMissingBean(LeaderboardRebuildService.class)
     public LeaderboardRebuildService leaderboardRebuildService(
-            JdbcTemplate jdbcTemplate,
-            LeaderboardRepository leaderboardRepository,
+            org.springframework.beans.factory.ObjectProvider<JdbcTemplate> jdbcTemplate,
+            org.springframework.beans.factory.ObjectProvider<LeaderboardRepository> leaderboardRepository,
             ObjectMapper objectMapper
     ) {
-        return new LeaderboardRebuildService(jdbcTemplate, leaderboardRepository, objectMapper);
+        JdbcTemplate jdbc = jdbcTemplate.getIfAvailable();
+        LeaderboardRepository repo = leaderboardRepository.getIfAvailable();
+        if (jdbc == null || repo == null) {
+            return null;
+        }
+        return new LeaderboardRebuildService(jdbc, repo, objectMapper);
     }
 }

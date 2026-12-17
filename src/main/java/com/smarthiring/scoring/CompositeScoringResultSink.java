@@ -111,7 +111,11 @@ public class CompositeScoringResultSink implements ScoringResultSink {
         );
 
         if (atomicScoreUpdater != null) {
-            atomicScoreUpdater.applyScoredApplication(rankedRecord, now);
+            com.smarthiring.ranking.AtomicScoreUpdateResult result =
+                    atomicScoreUpdater.applyScoredApplication(rankedRecord, now);
+            if (result != null && result.topChanged()) {
+                persistTopChanged(job.jobId(), result.changeSeq(), now);
+            }
         } else {
             leaderboardRepository.recordScoredApplication(rankedRecord);
         }
@@ -158,6 +162,24 @@ public class CompositeScoringResultSink implements ScoringResultSink {
             return objectMapper.writeValueAsString(breakdown);
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Failed to serialize score breakdown", exception);
+        }
+    }
+
+    /**
+     * Durable copy of TOP_CHANGED in job_changes (the contract's low-volume event set), which also advances
+     * jobs.change_seq so a feed rebuilt from PostgreSQL never re-uses a sequence number. Best effort: a failure here
+     * must not fail scoring (the Redis feed already has the event).
+     */
+    private void persistTopChanged(long jobId, long seq, Instant now) {
+        try {
+            String top = redisTemplate.opsForValue().get(keySchema.jobTop(jobId));
+            batchWriter.enqueueChange(new com.smarthiring.persistence.JobChangeRecord(jobId, seq, "TOP_CHANGED",
+                    "{\"top\":" + (top == null || top.isBlank() ? "[]" : top) + "}",
+                    OffsetDateTime.ofInstant(now, ZoneOffset.UTC)));
+            batchWriter.flushChanges();
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(CompositeScoringResultSink.class)
+                    .warn("could not persist TOP_CHANGED #{} for job {}", seq, jobId, e);
         }
     }
 }

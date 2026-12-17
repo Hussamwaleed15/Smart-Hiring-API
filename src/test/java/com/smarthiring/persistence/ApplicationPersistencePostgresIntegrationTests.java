@@ -109,4 +109,31 @@ class ApplicationPersistencePostgresIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT change_seq FROM jobs WHERE job_id = 6001", Long.class))
                 .isEqualTo(2L);
     }
+
+    @Test
+    void applicationsOfADeletedJobAreSkippedWithoutFailingTheBatch() {
+        jdbc.update("""
+                INSERT INTO jobs (job_id, title, description, requirements, weights)
+                VALUES (6002, 'Live job', 'Still open',
+                        CAST('{"required_skills":[{"name":"java","weight":5,"must_have":true}]}' AS jsonb),
+                        CAST('{"skills":0.5,"experience":0.2,"education":0.1,"text_similarity":0.2}' AS jsonb))
+                """);
+        var repo = new ApplicationPersistenceRepository(jdbc);
+        var writer = new ApplicationBatchWriter(repo, tx, 50);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+
+        // Same flush: one application for an existing job, one for a job that was deleted mid-scoring.
+        writer.enqueueApplication(ApplicationWriteRecord.queued(
+                "app-6002-live", 6002L, "Live", "live@example.com", null, null,
+                "Java", List.of("java"), new BigDecimal("3.0"), "BACHELOR", 1, now));
+        writer.enqueueApplication(ApplicationWriteRecord.queued(
+                "app-deleted-job", 999_999L, "Gone", "gone@example.com", null, null,
+                "Java", List.of("java"), new BigDecimal("3.0"), "BACHELOR", 1, now));
+        writer.flushApplications();
+
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM applications WHERE application_id = 'app-6002-live'", Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM applications WHERE application_id = 'app-deleted-job'", Long.class)).isEqualTo(0L);
+    }
 }

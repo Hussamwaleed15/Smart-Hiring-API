@@ -20,12 +20,15 @@ public class ApplicationPersistenceRepository {
                 cv_text, cv_sha256, skills, years_experience, education,
                 processing_status, score, breakdown, matched_skills, missing_skills,
                 knocked_out, job_version, scored_version, applied_at, scored_at
-            ) VALUES (
+            )
+            SELECT
                 ?, ?, ?, ?, ?, ?,
                 ?, ?, ?, ?, ?,
                 ?, ?, CAST(? AS jsonb), ?, ?,
                 ?, ?, ?, ?, ?
-            )
+            -- A job deleted while its applications were still being scored must not break the batch
+            -- (fk_applications_job): such rows are skipped atomically instead of failing the worker.
+            WHERE EXISTS (SELECT 1 FROM jobs WHERE job_id = ?)
             ON CONFLICT (application_id) DO UPDATE SET
                 processing_status = CASE
                     WHEN EXCLUDED.processing_status = 'SCORED'
@@ -140,6 +143,7 @@ public class ApplicationPersistenceRepository {
                 } else {
                     ps.setObject(21, rec.scoredAt());
                 }
+                ps.setLong(22, rec.jobId());
             }
 
             @Override

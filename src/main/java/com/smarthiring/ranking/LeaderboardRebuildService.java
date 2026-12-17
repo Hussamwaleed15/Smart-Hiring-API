@@ -27,11 +27,13 @@ public class LeaderboardRebuildService {
      */
     private static final String JOB_METADATA_SQL = """
             SELECT j.job_id, j.version, j.blind_review,
-                   COALESCE(MAX(c.seq), 0) AS change_seq
+                   GREATEST(j.change_seq, COALESCE(MAX(c.seq), 0))
+                     + COALESCE((SELECT SUM(COALESCE(a.scored_version, 0)) FROM applications a
+                                 WHERE a.job_id = j.job_id), 0) AS change_seq
             FROM jobs j
             LEFT JOIN job_changes c ON c.job_id = j.job_id
             WHERE j.job_id = ?
-            GROUP BY j.job_id, j.version, j.blind_review
+            GROUP BY j.job_id, j.version, j.blind_review, j.change_seq
             """;
 
     private final JdbcTemplate jdbcTemplate;

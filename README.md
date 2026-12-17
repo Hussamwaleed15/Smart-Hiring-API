@@ -45,7 +45,7 @@ flowchart LR
 | **Build System** | Gradle 8.14.3 (Kotlin DSL Wrapper) | 
 | **Message Broker** | Apache Kafka 3.9.1 (KRaft mode, `applications` & `rescore` topics, `schema-version=1`) | 
 | **In-Memory Store** | Redis 7.4 Alpine (AOF persistence, Sorted Sets, Hashes, Pub/Sub) | 
-| **Durable Database** | PostgreSQL 17.7 + Flyway schema migrations (`V1` / `V2`) | 
+| **Durable Database** | PostgreSQL 17.7 + Flyway schema migrations (`V1`–`V3`) | 
 | **Frontend Dashboard** | React 18, TypeScript, Vite 5, Vitest | 
 | **Testing & CI** | JUnit 5, Spring MockMvc, Testcontainers (PostgreSQL, Redis, Kafka), GitHub Actions | 
 | **Containerization** | Docker & Docker Compose (`compose.yaml`) | 
@@ -97,57 +97,95 @@ Full request/response schemas and error codes are specified in [docs/API_CONTRAC
 
 ## Bonus Features (`/api/v1/bonus/**`)
 
-* **Webhooks:** `POST` / `GET` / `DELETE /api/v1/bonus/jobs/{job_id}/webhooks`
-* **Interviews:** `POST` / `GET /api/v1/bonus/applications/{application_id}/interviews`, `PATCH /api/v1/bonus/interviews/{interview_id}`
-* **Candidate Status:** `POST /api/v1/bonus/applications/{application_id}/status-token`, `GET /api/v1/bonus/candidate-status/{token}`
+* **Persistent Webhooks:** `POST` / `GET` / `DELETE /api/v1/bonus/jobs/{job_id}/webhooks`
+* **Interview Scheduling:** `POST` / `GET` / `PATCH /api/v1/bonus/applications/{application_id}/interviews` and `/api/v1/bonus/interviews/{interview_id}`
+* **Candidate Self-Service Tracking:** `POST /api/v1/bonus/applications/{application_id}/status-token`, `GET /api/v1/bonus/candidate-status/{token}`
+* **Extended Web UI:** Bilingual English/Arabic (`RTL`), Light/Dark theme, Live System Monitoring (`/monitoring`), Side-by-Side Candidate Comparison (`/compare/{job_id}`), Printable Reports (`/report/{job_id}`), Candidate Tracking Portal (`/track/{token}`), and CSV/PDF Exports.
 
 ## Quick Start
 
 ### Prerequisites
 
-* **Docker & Docker Compose** (for PostgreSQL, Redis, Kafka, and containerized full stack)
+* **Docker & Docker Compose** (required to run the full stack: PostgreSQL, Redis, Kafka, API, Workers, and Web UI)
+* **Python 3** (optional, for running the E2E verification, demo seed, and load-test scripts)
+* **Java 21 & Node.js 20+** (optional, only needed for local builds/tests outside Docker)
 
-* **Java 21** (for local Gradle builds and tests)
+### 1. Clone the Repository
 
-* **Node.js 20+** (for local frontend development)
-
-### 1. Configure Environment (Optional - defaults work out of the box) (Optional - defaults work out of the box)
-
+```bash
+git clone [https://github.com/Hussamwaleed15/Smart-Hiring-API.git](https://github.com/Hussamwaleed15/Smart-Hiring-API.git)
+cd Smart-Hiring-API
 ```
+
+### 2. Start the Full Stack (Single Command)
+
+Default environment values work out of the box—no `.env` file is required to run locally.
+
+```bash
+docker compose up --build -d
+```
+
+Wait ~20-30 seconds for PostgreSQL, Redis, Kafka, and the Spring Boot app to initialize, then verify health:
+
+```bash
+curl http://localhost:8000/api/v1/health
+```
+
+### 3. Open the Web Dashboard
+
+| Page | URL |
+| ----- | ----- |
+| **Jobs Overview & Recruiter Home** | `http://localhost:8000` |
+| **Live Job Leaderboard (SSE)** | `http://localhost:8000/dashboard/{job_id}` |
+| **Candidate Comparison** | `http://localhost:8000/compare/{job_id}` |
+| **Printable Hiring Report** | `http://localhost:8000/report/{job_id}` |
+| **System Monitoring** | `http://localhost:8000/monitoring` |
+| **Candidate Status Tracker** | `http://localhost:8000/track/{token}` |
+
+### 4. Seed Demo Data & Run Verification Scripts
+
+Populate sample jobs and candidates for a quick walkthrough:
+
+```bash
+python3 scripts/seed_demo.py [http://127.0.0.1:8000](http://127.0.0.1:8000)
+```
+
+Run the full End-to-End verification suite (API contract, scoring, SSE, rescore, and bonus routes):
+
+```bash
+python3 scripts/e2e_full.py [http://127.0.0.1:8000](http://127.0.0.1:8000)
+```
+
+Run the throughput load test:
+
+```bash
+python3 scripts/load_test.py [http://127.0.0.1:8000](http://127.0.0.1:8000)
+```
+
+### 5. Stop & Reset Services
+
+```bash
+docker compose down -v
+```
+
+### Optional Configuration & Local Frontend Dev Mode
+
+To customize credentials or enable API key authentication / rate limiting, copy `.env.example` to `.env`:
+
+```bash
 cp .env.example .env
-
 ```
 
-Set `POSTGRES_PASSWORD` and `REDIS_PASSWORD` inside `.env`. Optional security toggles:
-
+Key toggles in `.env`:
 * `AUTH=true` and `API_KEY=<secret>` to require `X-API-Key` on protected endpoints.
-
 * `RATE_LIMIT_ENABLED=true` and `RATE_LIMIT_RPS=20` to control per-IP rate limits.
 
-### 2. Start Infrastructure & Services with Docker Compose
+To run the React frontend with hot reload during development:
 
-```
-docker compose up --build -d
-
-```
-
-Verify service health:
-
-```
-curl http://localhost:8000/api/v1/health
-
-```
-
-
-Run full E2E verification (`python3 scripts/verify_e2e.py`) and open `http://localhost:8000`.
-
-### 3. Run the Frontend Locally (Optional Dev Mode)
-
-```
+```bash
 cd frontend
 npm install
 npm run dev
-
 ```
 
 ## Testing & Verification
@@ -214,7 +252,7 @@ Smart-Hiring-API/
     │   ├── scoring/                      Skill normalization, weighted matching & scoring engine
     │   ├── security/                     API key authentication & Redis sliding-window rate limiter
     │   └── system/                       Health probes & rolling system metrics (/health, /stats)
-    ├── main/resources/db/migration/      Flyway PostgreSQL migrations (V1, V2)
+    ├── main/resources/db/migration/      Flyway PostgreSQL migrations (V1–V3)
     └── test/                             Unit, MockMvc contract & Testcontainers integration suites
 
 ```

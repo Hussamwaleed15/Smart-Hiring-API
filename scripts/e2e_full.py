@@ -1,6 +1,6 @@
 """Full end-to-end verification of the Smart Hiring API contract (all 19 routes).
 
-Standard library only. Usage:  python scripts/e2e_full.py http://127.0.0.1:8001
+Standard library only. Usage:  python scripts/e2e_full.py http://127.0.0.1:8000
 Every check is recorded as PASS/FAIL and the run continues, so one failure does not hide others.
 All data is synthetic and scoped to one fresh job id, which is deleted at the end (route 17).
 Writes a JSON report next to the console output (e2e-report.json in the current directory).
@@ -15,7 +15,7 @@ import urllib.request
 import uuid
 import zipfile
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8001").rstrip("/")
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000").rstrip("/")
 API = BASE + "/api/v1"
 RUN = uuid.uuid4().hex[:6]
 JOB_ID = 900000 + int(time.time()) % 90000

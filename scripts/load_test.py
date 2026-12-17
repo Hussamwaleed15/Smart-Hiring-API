@@ -20,7 +20,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
-BASE = (args[0] if args else "http://127.0.0.1:8001").rstrip("/") + "/api/v1"
+BASE = (args[0] if args else "http://127.0.0.1:8000").rstrip("/") + "/api/v1"
 N = int(args[1]) if len(args) > 1 else 100
 flags = sys.argv[1:]
 JOB = int(flags[flags.index("--job") + 1]) if "--job" in flags else 880000 + int(time.time()) % 10000

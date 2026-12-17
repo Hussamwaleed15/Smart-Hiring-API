@@ -47,20 +47,40 @@ public class JdbcApplicationDecisionRepository implements ApplicationDecisionRep
     @Override
     @Transactional
     public long recordDecisionChange(long jobId, String applicationId, ApplicationDecision decision, Instant timestamp) {
-        Long nextSeq = jdbcTemplate.queryForObject(
-                "UPDATE jobs SET change_seq = change_seq + 1, updated_at = ? WHERE job_id = ? RETURNING change_seq",
-                Long.class,
-                Timestamp.from(timestamp),
-                jobId
-        );
-        long seq = nextSeq == null ? 1L : nextSeq;
+        return recordDecisionChange(jobId, applicationId, decision, timestamp, null);
+    }
+
+    @Override
+    @Transactional
+    public long recordDecisionChange(long jobId, String applicationId, ApplicationDecision decision, Instant timestamp,
+                                     Long reservedSeq) {
+        long seq;
+        if (reservedSeq != null) {
+            // Sequence already reserved in the shared Redis counter: keep PostgreSQL's high-water mark in step.
+            jdbcTemplate.update(
+                    "UPDATE jobs SET change_seq = GREATEST(change_seq, ?), updated_at = ? WHERE job_id = ?",
+                    reservedSeq,
+                    Timestamp.from(timestamp),
+                    jobId
+            );
+            seq = reservedSeq;
+        } else {
+            Long nextSeq = jdbcTemplate.queryForObject(
+                    "UPDATE jobs SET change_seq = change_seq + 1, updated_at = ? WHERE job_id = ? RETURNING change_seq",
+                    Long.class,
+                    Timestamp.from(timestamp),
+                    jobId
+            );
+            seq = nextSeq == null ? 1L : nextSeq;
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("application_id", applicationId);
         payload.put("decision", decision.name());
         String payloadJson = toJson(payload);
 
         jdbcTemplate.update(
-                "INSERT INTO job_changes (job_id, seq, type, payload, ts) VALUES (?, ?, 'DECISION_CHANGED', ?::jsonb, ?)",
+                "INSERT INTO job_changes (job_id, seq, type, payload, ts) VALUES (?, ?, 'DECISION_CHANGED', ?::jsonb, ?) "
+                        + "ON CONFLICT (job_id, seq) DO NOTHING",
                 jobId,
                 seq,
                 payloadJson,

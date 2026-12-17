@@ -139,6 +139,19 @@ class ApplicationDecisionControllerTest {
         assertEquals(threads, publisher.events.size());
     }
 
+    @Test
+    void usesTheSequenceReservedInTheSharedFeedCounter() throws Exception {
+        repository.register("app-seq", 2001L, ApplicationDecision.NEW);
+        publisher.nextReserved = 41L; // e.g. 40 scoring events already in the Redis feed
+
+        mockMvc.perform(patch("/api/v1/applications/app-seq/decision")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"HIRED\"}"))
+                .andExpect(status().isOk());
+
+        assertEquals(41L, publisher.events.get(publisher.events.size() - 1).seq());
+    }
+
     private static final class InMemoryDecisionRepository implements ApplicationDecisionRepository {
         private final Map<String, Long> jobIds = new ConcurrentHashMap<>();
         private final Map<String, ApplicationDecision> decisions = new ConcurrentHashMap<>();
@@ -175,10 +188,22 @@ class ApplicationDecisionControllerTest {
         public long recordDecisionChange(long jobId, String applicationId, ApplicationDecision decision, Instant timestamp) {
             return seq.incrementAndGet();
         }
+
+        @Override
+        public long recordDecisionChange(long jobId, String applicationId, ApplicationDecision decision, Instant timestamp,
+                                         Long reservedSeq) {
+            return reservedSeq != null ? reservedSeq : seq.incrementAndGet();
+        }
     }
 
     private static final class CapturingChangePublisher implements DecisionChangePublisher {
         private final List<PublishedEvent> events = Collections.synchronizedList(new ArrayList<>());
+        private Long nextReserved;
+
+        @Override
+        public java.util.OptionalLong reserveSeq(long jobId) {
+            return nextReserved == null ? java.util.OptionalLong.empty() : java.util.OptionalLong.of(nextReserved);
+        }
 
         @Override
         public void syncDecisionAndPublish(

@@ -26,6 +26,13 @@ class JobLifecycleService {
         this.redisCleaner = redisCleaner;
     }
 
+    private volatile com.smarthiring.ranking.JobChangeEmitter changeEmitter;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setChangeEmitter(com.smarthiring.ranking.JobChangeEmitter changeEmitter) {
+        this.changeEmitter = changeEmitter;
+    }
+
     CloseJobResponse close(long jobId) {
         boolean closed;
         try {
@@ -37,6 +44,10 @@ class JobLifecycleService {
             throw new JobRequestException(HttpStatus.NOT_FOUND, "JOB_NOT_FOUND", "job not found");
         }
         redisCleaner.markClosed(jobId);
+        var emitter = changeEmitter;
+        if (emitter != null) {
+            emitter.emit(jobId, "JOB_CLOSED", java.util.Map.of());
+        }
         return new CloseJobResponse("closed", jobId);
     }
 

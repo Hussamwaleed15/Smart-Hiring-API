@@ -26,6 +26,13 @@ class UpdateJobService {
         this.rescoreEventPublisher = rescoreEventPublisher;
     }
 
+    private volatile com.smarthiring.ranking.JobChangeEmitter changeEmitter;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setChangeEmitter(com.smarthiring.ranking.JobChangeEmitter changeEmitter) {
+        this.changeEmitter = changeEmitter;
+    }
+
     UpdateJobResponse update(long jobId, UpdateJobRequest patch) {
         UpdateJobResponse result;
         try {
@@ -37,6 +44,10 @@ class UpdateJobService {
         }
         if (result == null) {
             throw new JobRequestException(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "could not update job");
+        }
+        var emitter = changeEmitter;
+        if (emitter != null && result.rescoring()) {
+            emitter.emit(jobId, "JOB_UPDATED", java.util.Map.of("version", result.version()));
         }
         if (result.rescoring()) {
             rescoreEventPublisher.publish(jobId, result.version());

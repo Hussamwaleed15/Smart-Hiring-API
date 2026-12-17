@@ -28,6 +28,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -100,12 +102,12 @@ class RescoreCoordinatorTests {
         int count = service.handleRescoreEvent(new RescoreMessage(2001L, 2L));
         assertThat(count).isEqualTo(2);
         verify(appPublisher, times(2)).publish(any());
-        verify(source).recordRescoreCompleted(2001L, 2);
+        verify(source).recordRescoreCompleted(eq(2001L), eq(2), anyInt());
 
         when(source.findCurrentJobVersion(2001L)).thenReturn(Optional.of(4));
         int staleCount = service.handleRescoreEvent(new RescoreMessage(2001L, 2L));
         assertThat(staleCount).isEqualTo(0);
-        verify(source, never()).recordRescoreCompleted(2001L, 4);
+        verify(source, never()).recordRescoreCompleted(eq(2001L), eq(4), anyInt());
     }
 
     @Test

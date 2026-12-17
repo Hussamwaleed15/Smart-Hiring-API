@@ -64,13 +64,33 @@ public class JdbcRescoreApplicationSource implements RescoreApplicationSource {
         );
     }
 
+    private volatile com.smarthiring.ranking.JobChangeEmitter changeEmitter;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setChangeEmitter(com.smarthiring.ranking.JobChangeEmitter changeEmitter) {
+        this.changeEmitter = changeEmitter;
+    }
+
+    @Override
+    public void recordRescoreCompleted(long jobId, int version, int rescored) {
+        var emitter = changeEmitter;
+        if (emitter != null) {
+            // Shared Redis sequence + Redis feed/SSE + durable job_changes row.
+            emitter.emit(jobId, "RESCORE_COMPLETED", java.util.Map.of("version", version, "rescored", rescored));
+            return;
+        }
+        recordRescoreCompleted(jobId, version);
+    }
+
     @Override
     public void recordRescoreCompleted(long jobId, int version) {
-        Long nextSeq = jdbcTemplate.queryForObject(
+        // The job may have been deleted while the rescore was running: then there is nothing to record.
+        java.util.List<Long> seqs = jdbcTemplate.queryForList(
                 "UPDATE jobs SET change_seq = change_seq + 1, updated_at = CURRENT_TIMESTAMP WHERE job_id = ? RETURNING change_seq",
                 Long.class,
                 jobId
         );
+        Long nextSeq = seqs.isEmpty() ? null : seqs.get(0);
         if (nextSeq != null) {
             String payload = "{\"version\":" + version + "}";
             jdbcTemplate.update(

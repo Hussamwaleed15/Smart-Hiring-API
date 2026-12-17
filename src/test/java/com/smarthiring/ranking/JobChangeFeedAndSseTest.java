@@ -137,6 +137,66 @@ class JobChangeFeedAndSseTest {
     }
 
     @Test
+    void stuckClientAndFailingStatsReadDoNotStopStatsForOtherClients() throws Exception {
+        // Regression: STATS stopped for every client on the running stack. One client that stops reading used to
+        // block the single scheduler thread inside a socket write, and an exception thrown inside a periodic task
+        // cancels it silently. Uses the production configuration (background tasks + delivery pool).
+        java.util.concurrent.atomic.AtomicInteger statsReads = new java.util.concurrent.atomic.AtomicInteger();
+        ChangeFeedRepository flaky = new ChangeFeedRepository() {
+            @Override
+            public boolean jobExists(long jobId) {
+                return true;
+            }
+
+            @Override
+            public ChangeFeedResponse fetchChanges(long jobId, long afterSeq, int limit, Set<String> types) {
+                return new ChangeFeedResponse(jobId, afterSeq, false, List.of());
+            }
+
+            @Override
+            public JobStreamStats readJobStreamStats(long jobId) {
+                if (statsReads.incrementAndGet() == 1) {
+                    throw new IllegalStateException("redis hiccup");
+                }
+                return new JobStreamStats(3, 2, 1, 0.0);
+            }
+        };
+        JobSseStreamHub hub = new JobSseStreamHub(flaky, objectMapper, metricsRegistry, true);
+        CountDownLatch release = new CountDownLatch(1);
+        SseEmitter stuck = new SseEmitter(0L) {
+            @Override
+            public void send(SseEventBuilder builder) throws IOException {
+                try {
+                    release.await(); // a client whose TCP window is full: the write never returns
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        RecordingSseEmitter healthy = new RecordingSseEmitter(false);
+        try {
+            hub.subscribeWithEmitter(2001L, 0L, Set.of(), stuck);
+            hub.subscribeWithEmitter(2001L, 0L, Set.of(), healthy);
+
+            long deadline = System.currentTimeMillis() + 6_000;
+            while (System.currentTimeMillis() < deadline && countStats(healthy) < 2) {
+                Thread.sleep(100);
+            }
+            assertTrue(statsReads.get() >= 3, "stats ticker must survive the first exception");
+            assertTrue(countStats(healthy) >= 2, "healthy client must keep receiving STATS while another is stuck");
+        } finally {
+            release.countDown();
+            hub.shutdown();
+        }
+    }
+
+    private static long countStats(RecordingSseEmitter emitter) {
+        synchronized (emitter.sentPayloads) {
+            return emitter.sentPayloads.stream().filter(p -> p.contains("STATS")).count();
+        }
+    }
+
+    @Test
     void handlesConcurrentProducersAndExtractsChannelJobId() throws Exception {
         assertEquals(2001L, RedisJobChangePubSubListener.extractJobId("job:2001:pub"));
         assertEquals(99L, RedisJobChangePubSubListener.extractJobId("test:job:99:pub"));

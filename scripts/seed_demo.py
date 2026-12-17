@@ -12,7 +12,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:8001").rstrip("/") + "/api/v1"
+BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:8000").rstrip("/") + "/api/v1"
 DEMO_JOB_IDS = (7001, 7002, 7003)
 RNG = random.Random(20261217)  # fixed seed -> same dataset every time
 
@@ -113,9 +113,9 @@ def main():
             print(f"  interview for {e['application_id']}: {s}")
         s, tok = call("POST", f"/bonus/applications/{entries[1]['application_id']}/status-token")
         if s in (200, 201):
-            print(f"  candidate tracking link: http://127.0.0.1:8001/track/{tok['token']}")
+            print(f"  candidate tracking link: http://127.0.0.1:8000/track/{tok['token']}")
     call("POST", "/jobs/7003/close")
-    print("demo dataset ready: open http://127.0.0.1:8001/")
+    print("demo dataset ready: open http://127.0.0.1:8000/")
 
 
 if __name__ == "__main__":

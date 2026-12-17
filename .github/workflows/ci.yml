@@ -17,11 +17,30 @@ jobs:
           java-version: '21'
           cache: gradle
       - run: ./gradlew clean test
+      # Testcontainers (PostgreSQL, Kafka, Redis); GitHub-hosted Ubuntu runners provide Docker.
+      - run: ./gradlew integrationTest
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: build/reports/tests
       - run: mkdir -p /tmp/db-evidence && bash ci/database.sh /tmp/db-evidence
-  frontend-build:
-    name: Frontend Build
+  frontend:
+    name: Frontend Typecheck, Tests & Build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - run: '[ ! -f frontend/package.json ] || (cd frontend && npm ci && npm run build)'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npm audit --audit-level=high
+      - run: npm run build

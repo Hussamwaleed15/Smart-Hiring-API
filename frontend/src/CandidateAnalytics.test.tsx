@@ -2,48 +2,60 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { DashboardPage } from './pages/DashboardPage';
+import { makeApplication, makeJob, makeLeaderboard, makeStats, mockApi } from './test/mockApi';
 
 function renderDashboard() {
   return render(
     <MemoryRouter initialEntries={['/dashboard/2001']}>
       <Routes>
         <Route path="/dashboard/:jobId" element={<DashboardPage />} />
-        <Route path="/apply/:jobId" element={<div>Apply Route</div>} />
       </Routes>
     </MemoryRouter>
   );
 }
 
 describe('Candidate Details Drawer & Job Analytics (#35)', () => {
-  it('opens candidate details drawer with CV text and saves recruiter decision', async () => {
+  it('loads route 9 in the drawer and saves the decision with `note` (finding #9)', async () => {
+    const { calls } = mockApi({
+      'GET /jobs/2001/leaderboard': () => ({ body: makeLeaderboard() }),
+      'GET /jobs/2001/stats': () => ({ body: makeStats() }),
+      'GET /jobs/2001': () => ({ body: makeJob() }),
+      'GET /applications/a-1': () => ({ body: makeApplication() }),
+      'GET /bonus/applications/a-1/interviews': () => ({ body: { application_id: 'a-1', interviews: [] } }),
+      'PATCH /applications/a-1/decision': () => ({
+        body: { status: 'updated', application_id: 'a-1', decision: 'SHORTLISTED' },
+      }),
+    });
     renderDashboard();
-    const detailButtons = screen.getAllByRole('button', { name: 'Details' });
-    fireEvent.click(detailButtons[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Details' }))[0]);
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('mona.fathy@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/Staff Backend Engineer/i)).toBeInTheDocument();
+    expect(await screen.findByText('mona@example.com')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Drawer Decision'), {
-      target: { value: 'SHORTLISTED' },
-    });
-    fireEvent.change(screen.getByLabelText('Recruiter Notes'), {
-      target: { value: 'Ready for final interview' },
-    });
+    fireEvent.change(screen.getByLabelText('Drawer Decision'), { target: { value: 'SHORTLISTED' } });
+    fireEvent.change(screen.getByLabelText('Recruiter Note'), { target: { value: 'Ready for final interview' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Decision' }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/SHORTLISTED/);
+    await waitFor(() => expect(screen.getByText('Decision saved: SHORTLISTED.')).toBeInTheDocument());
+    expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({
+      decision: 'SHORTLISTED',
+      note: 'Ready for final interview',
     });
   });
 
-  it('switches to Job Analytics tab and renders histogram and top skills', () => {
+  it('renders analytics from the real route 15 shape', async () => {
+    mockApi({
+      'GET /jobs/2001/leaderboard': () => ({ body: makeLeaderboard() }),
+      'GET /jobs/2001/stats': () => ({ body: makeStats() }),
+      'GET /jobs/2001': () => ({ body: makeJob() }),
+    });
     renderDashboard();
-    fireEvent.click(screen.getByRole('tab', { name: /Job Analytics & Histogram/i }));
+    await screen.findByText('Mona Fathy');
+    fireEvent.click(screen.getByRole('tab', { name: /Job Analytics/i }));
 
-    expect(screen.getByText('Score Distribution Histogram')).toBeInTheDocument();
-    expect(screen.getByText('Top Candidate Skills')).toBeInTheDocument();
-    expect(screen.getByText('Recruiter Decisions')).toBeInTheDocument();
-    expect(screen.getByText('68.4')).toBeInTheDocument();
+    expect(await screen.findByText('Score Distribution Histogram')).toBeInTheDocument();
+    expect(screen.getByText('Hiring Funnel')).toBeInTheDocument();
+    expect(screen.getByText('Skill Coverage')).toBeInTheDocument();
+    expect(screen.getByText('80.5')).toBeInTheDocument();
   });
 });

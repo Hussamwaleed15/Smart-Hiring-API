@@ -43,6 +43,13 @@ public class UploadApplicationService {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
+    private volatile com.smarthiring.persistence.FailedApplicationRecorder failedRecorder;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setFailedRecorder(com.smarthiring.persistence.FailedApplicationRecorder failedRecorder) {
+        this.failedRecorder = failedRecorder;
+    }
+
     public ApplicationAcceptedResponse upload(long jobId, ApplicationUploadRequest metadata, byte[] fileBytes) {
         ApplicationContractValidator.validateUploadRequest(metadata);
         CvExtractionResult extraction = textExtractor.extract(
@@ -84,6 +91,11 @@ public class UploadApplicationService {
         }
 
         writeFailedStub(job, applicationId, metadata.name().trim(), normalizedEmail, metadata.phone(), metadata.location());
+        var recorder = failedRecorder;
+        if (recorder != null) {
+            recorder.persistFailed(job.jobId(), applicationId, metadata.name().trim(), normalizedEmail,
+                    metadata.phone(), metadata.location(), job.version(), extraction.failureReason());
+        }
         metricsRegistry.recordApplicationReceived();
         metricsRegistry.recordApplicationFailed();
         return ApplicationAcceptedResponse.accepted(applicationId);

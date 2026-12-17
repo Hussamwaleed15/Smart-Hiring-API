@@ -3,6 +3,7 @@ package com.smarthiring.scoring;
 import com.smarthiring.messaging.ApplicationMessage;
 import com.smarthiring.messaging.KafkaClientConfig;
 import com.smarthiring.messaging.KafkaMessages;
+import com.smarthiring.messaging.ResilientBatchProcessor;
 import com.smarthiring.messaging.Topics;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -18,6 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class KafkaScoringWorker implements SmartLifecycle {
     private static final Duration POLL_TIMEOUT = Duration.ofMillis(250);
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(KafkaScoringWorker.class);
+    private final ResilientBatchProcessor<byte[]> batchProcessor;
 
     private final String bootstrapServers;
     private final boolean autoStart;
@@ -34,6 +37,28 @@ public class KafkaScoringWorker implements SmartLifecycle {
         this.bootstrapServers = Objects.requireNonNull(bootstrapServers, "bootstrapServers must not be null");
         this.autoStart = autoStart;
         this.processor = Objects.requireNonNull(processor, "processor must not be null");
+        this.batchProcessor = new ResilientBatchProcessor<>(
+                "scoring-worker", record -> this.processor.process(KafkaMessages.readApplication(record)) ? 1 : 0);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setFailedApplicationRecorder(com.smarthiring.persistence.FailedApplicationRecorder recorder) {
+        if (recorder == null) {
+            return;
+        }
+        batchProcessor.setPoisonHandler((record, error) -> {
+            ApplicationMessage message;
+            try {
+                message = KafkaMessages.readApplication(record);
+            } catch (RuntimeException unreadable) {
+                LOG.error("unreadable application message at {}-{}@{}; cannot attribute it to an application",
+                        record.topic(), record.partition(), record.offset());
+                return;
+            }
+            var c = message.candidate();
+            recorder.markScoringFailed(message.jobId(), message.applicationId(), c.name(), c.email(), c.phone(),
+                    c.location(), 1, "scoring failed after retries: " + error.getClass().getSimpleName());
+        });
     }
 
     @Override
@@ -54,24 +79,26 @@ public class KafkaScoringWorker implements SmartLifecycle {
 
     int pollOnce(Consumer<String, byte[]> activeConsumer) {
         ConsumerRecords<String, byte[]> records = activeConsumer.poll(POLL_TIMEOUT);
-        if (records.isEmpty()) {
-            return 0;
-        }
-        int processed = 0;
-        for (ConsumerRecord<String, byte[]> record : records) {
-            ApplicationMessage message = KafkaMessages.readApplication(record);
-            if (processor.process(message)) {
-                processed++;
-            }
-        }
-        activeConsumer.commitSync();
-        return processed;
+        return batchProcessor.process(activeConsumer, records);
     }
 
     private void runLoop() {
         try {
             while (running.get()) {
-                pollOnce(consumer);
+                try {
+                    pollOnce(consumer);
+                } catch (WakeupException wakeup) {
+                    throw wakeup;
+                } catch (RuntimeException unexpected) {
+                    // Never let an unexpected error end the consumer thread: log, back off, keep polling.
+                    LOG.error("{} poll loop error; continuing", Thread.currentThread().getName(), unexpected);
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
             }
         } catch (WakeupException ignored) {
         } finally {

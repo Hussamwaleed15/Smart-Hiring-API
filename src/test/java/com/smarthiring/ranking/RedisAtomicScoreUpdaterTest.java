@@ -73,7 +73,7 @@ class RedisAtomicScoreUpdaterTest {
         assertEquals(AtomicScoreUpdateStatus.APPLIED_NEW, result.status());
         assertTrue(result.wasApplied());
         assertTrue(result.topChanged());
-        assertEquals(1L, result.changeSeq());
+        assertEquals(2L, result.changeSeq()); // APPLICATION_SCORED (1) then TOP_CHANGED (2)
         assertEquals("90-100", result.histogramBucket());
         assertEquals("", result.previousHistogramBucket());
 
@@ -82,10 +82,12 @@ class RedisAtomicScoreUpdaterTest {
         assertEquals(1L, fakeRedis.getHistogramCount(2001L, "90-100"));
         assertEquals(1L, fakeRedis.getSkillCount(2001L, "python"));
         assertEquals(1L, fakeRedis.getSkillCount(2001L, "kafka"));
-        assertEquals(1, fakeRedis.getChanges(2001L).size());
-        assertEquals(1, fakeRedis.getPublishedEvents(2001L).size());
-        assertTrue(fakeRedis.getPublishedEvents(2001L).get(0).contains("\"type\":\"TOP_CHANGED\""));
-        assertTrue(fakeRedis.getPublishedEvents(2001L).get(0).contains("Nour Adel"));
+        assertEquals(2, fakeRedis.getChanges(2001L).size());
+        assertEquals(2, fakeRedis.getPublishedEvents(2001L).size());
+        assertTrue(fakeRedis.getPublishedEvents(2001L).get(0).contains("\"type\":\"APPLICATION_SCORED\""));
+        assertTrue(fakeRedis.getPublishedEvents(2001L).get(0).contains("\"rank\":1"));
+        assertTrue(fakeRedis.getPublishedEvents(2001L).get(1).contains("\"type\":\"TOP_CHANGED\""));
+        assertTrue(fakeRedis.getPublishedEvents(2001L).get(1).contains("Nour Adel"));
     }
 
     @Test
@@ -98,11 +100,12 @@ class RedisAtomicScoreUpdaterTest {
         assertEquals(AtomicScoreUpdateStatus.IGNORED_DUPLICATE, duplicate.status());
         assertFalse(duplicate.wasApplied());
         assertFalse(duplicate.topChanged());
+        // a duplicate emits nothing: still only APPLICATION_SCORED + TOP_CHANGED from the first apply
 
         assertEquals(1L, fakeRedis.getJobCounter(2001L, "scored"));
         assertEquals(1L, fakeRedis.getHistogramCount(2001L, "80-90"));
         assertEquals(1L, fakeRedis.getSkillCount(2001L, "python"));
-        assertEquals(1, fakeRedis.getChanges(2001L).size());
+        assertEquals(2, fakeRedis.getChanges(2001L).size());
     }
 
     @Test
@@ -179,8 +182,11 @@ class RedisAtomicScoreUpdaterTest {
         AtomicScoreUpdateResult result = updater.applyScoredApplication(record, Instant.parse("2026-12-16T10:11:00Z"));
 
         assertTrue(result.topChanged());
-        String event = fakeRedis.getPublishedEvents(3001L).get(0);
+        String event = fakeRedis.getPublishedEvents(3001L).stream()
+                .filter(e -> e.contains("\"type\":\"TOP_CHANGED\"")).findFirst().orElseThrow();
         assertTrue(event.contains("Candidate app-blind-1"));
+        // APPLICATION_SCORED carries no name at all
+        assertTrue(fakeRedis.getPublishedEvents(3001L).stream().noneMatch(e -> e.contains("Secret Name")));
         assertFalse(event.contains("Secret Name"));
     }
 
@@ -428,6 +434,32 @@ class RedisAtomicScoreUpdaterTest {
             String newTopJson = "[" + String.join(",", topParts) + "]";
             long topChanged = 0L;
             long resultSeq = curSeq;
+
+            // Mirrors the Lua script: one APPLICATION_SCORED per applied score, before TOP_CHANGED.
+            String scoredRank = "null";
+            if (!newKo) {
+                int position = 0;
+                for (String member : rankSet) {
+                    position++;
+                    if (member.equals(newRankMember)) {
+                        scoredRank = String.valueOf(position);
+                        break;
+                    }
+                }
+            }
+            resultSeq = hincrby(jobHash, "change_seq", 1);
+            String scoredEvent = "{\"seq\":" + resultSeq
+                    + ",\"type\":\"APPLICATION_SCORED\",\"ts\":\"" + scoredAt
+                    + "\",\"application_id\":\"" + appId
+                    + "\",\"score\":" + new BigDecimal(scoreStr).doubleValue()
+                    + ",\"rank\":" + scoredRank
+                    + ",\"knocked_out\":" + newKo + "}";
+            List<String> scoredList = lists.computeIfAbsent(changesKey, k -> new ArrayList<>());
+            scoredList.add(scoredEvent);
+            while (scoredList.size() > maxChanges) {
+                scoredList.remove(0);
+            }
+            published.computeIfAbsent(pubChannel, k -> new ArrayList<>()).add(scoredEvent);
             if (!newTopJson.equals(strings.get(topKey))) {
                 strings.put(topKey, newTopJson);
                 resultSeq = hincrby(jobHash, "change_seq", 1);

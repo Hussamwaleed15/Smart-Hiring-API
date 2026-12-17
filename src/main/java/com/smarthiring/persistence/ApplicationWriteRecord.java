@@ -51,6 +51,22 @@ public record ApplicationWriteRecord(
         missingSkills = missingSkills == null ? null : List.copyOf(missingSkills);
     }
 
+    /** An accepted application that could not be scored; it is never ranked. */
+    public static ApplicationWriteRecord failed(
+            String applicationId,
+            long jobId,
+            String name,
+            String email,
+            String phone,
+            String location,
+            int jobVersion,
+            OffsetDateTime appliedAt
+    ) {
+        return new ApplicationWriteRecord(applicationId, jobId, name, email, phone, location,
+                FailedApplicationRecorder.UNREADABLE_CV_PLACEHOLDER, null, List.of(), BigDecimal.ZERO, "NONE",
+                "FAILED", null, null, null, null, false, jobVersion, null, appliedAt, null);
+    }
+
     public static ApplicationWriteRecord queued(
             String applicationId,
             long jobId,

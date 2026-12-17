@@ -56,6 +56,27 @@ public class KafkaApplicationEventPublisher implements ApplicationEventPublisher
         }
     }
 
+    /**
+     * Creates the producer and fetches topic metadata in the background once the application is ready, so the
+     * first candidate submission after a restart does not pay the connection + metadata cost (observed > 15 s on a
+     * cold Docker Desktop stack). Failures are ignored: publish() still creates the producer on demand.
+     */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void warmUp() {
+        if (bootstrapServers.isBlank()) {
+            return;
+        }
+        Thread warmer = new Thread(() -> {
+            try {
+                getOrCreateProducer().partitionsFor(com.smarthiring.messaging.Topics.APPLICATIONS);
+            } catch (RuntimeException ignored) {
+                // Kafka not reachable yet; the first publish will retry.
+            }
+        }, "kafka-producer-warmup");
+        warmer.setDaemon(true);
+        warmer.start();
+    }
+
     private Producer<String, byte[]> getOrCreateProducer() {
         Producer<String, byte[]> current = producer;
         if (current != null) {
